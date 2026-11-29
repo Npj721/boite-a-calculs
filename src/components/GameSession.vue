@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import GameBox from './GameBox.vue'
 import PaperCard from './PaperCard.vue'
 import BunnySprite from './BunnySprite.vue'
-import { formatTime, rand } from '@/lib/game'
+import { formatTime, gameModeIcon, gameModeLabel, rand } from '@/lib/game'
 
 const props = defineProps({
   game: { type: Object, required: true }
@@ -105,12 +105,7 @@ const message = computed(() => {
   return ''
 })
 
-const modeTitle = computed(() => {
-  if (game.gameMode === 'complements') return `🎯 Compléments à ${(game.complementTarget || 10).toLocaleString('fr-FR')}`
-  if (game.gameMode === 'table') return '📋 Tables'
-  if (game.gameMode === 'mix') return '🔀 Mixte'
-  return '🧮 Calculs'
-})
+const modeTitle = computed(() => `${gameModeIcon(game)} ${gameModeLabel(game)}`)
 
 const bunnyAmbient = computed(() => {
   if (bunnyForcedIdle.value) return 'idle'

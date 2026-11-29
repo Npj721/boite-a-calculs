@@ -1,6 +1,6 @@
 <script setup>
 import Swal from 'sweetalert2'
-import { formatTime } from '@/lib/game'
+import { formatTime, gameModeIcon, gameModeLabel, MENU_MODES } from '@/lib/game'
 
 const props = defineProps({
   games: { type: Array, default: () => [] },
@@ -15,10 +15,7 @@ function gamePercent(game) {
 }
 
 function gameLabel(game) {
-  if (game.gameMode === 'complements') return `Compléments à ${(game.complementTarget || 10).toLocaleString('fr-FR')}`
-  if (game.gameMode === 'table') return 'Tables'
-  if (game.gameMode === 'mix') return 'Mixte'
-  return 'Calculs'
+  return gameModeLabel(game)
 }
 
 function modeLabel(game) {
@@ -26,10 +23,7 @@ function modeLabel(game) {
 }
 
 function gameIcon(game) {
-  if (game.gameMode === 'complements') return '🎯'
-  if (game.gameMode === 'table') return '📋'
-  if (game.gameMode === 'mix') return '🔀'
-  return '🧮'
+  return gameModeIcon(game)
 }
 
 async function confirmDelete(game) {
@@ -55,25 +49,16 @@ async function confirmDelete(game) {
     <div class="menu-hero">
       <h1 class="hero-title">Boîte à Calculs</h1>
       <div class="mode-buttons">
-        <button class="mode-choice calculs" @click="emit('new-game', 'calculs')">
-          <span class="choice-icon">🧮</span>
-          <span class="choice-title">Calculs</span>
-          <span class="choice-sub">+ − × ÷</span>
-        </button>
-        <button class="mode-choice table" @click="emit('new-game', 'table')">
-          <span class="choice-icon">📋</span>
-          <span class="choice-title">Tables</span>
-          <span class="choice-sub">Tables de 1 à 9</span>
-        </button>
-        <button class="mode-choice mix" @click="emit('new-game', 'mix')">
-          <span class="choice-icon">🔀</span>
-          <span class="choice-title">Mode mixte</span>
-          <span class="choice-sub">Calculs + tables</span>
-        </button>
-        <button class="mode-choice complements" @click="emit('new-game', 'complements')">
-          <span class="choice-icon">🎯</span>
-          <span class="choice-title">Compléments</span>
-          <span class="choice-sub">Jusqu’à 10, 100, 1000…</span>
+        <button
+          v-for="mode in MENU_MODES"
+          :key="mode.id"
+          class="mode-choice"
+          :class="mode.className"
+          @click="emit('new-game', mode.id)"
+        >
+          <span class="choice-icon">{{ mode.icon }}</span>
+          <span class="choice-title">{{ mode.label }}</span>
+          <span class="choice-sub">{{ mode.sub }}</span>
         </button>
       </div>
     </div>
@@ -177,6 +162,7 @@ async function confirmDelete(game) {
   font-family: inherit;
   cursor: pointer;
   color: white;
+  background: linear-gradient(135deg, #888, #666);
   transition: transform 0.2s, box-shadow 0.2s;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
 }

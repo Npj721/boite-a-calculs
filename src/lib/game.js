@@ -2,6 +2,66 @@ export const COLORS = ['#FF6B6B', '#4ECDC4', '#FFE66D', '#A8E6CF', '#FFB347', '#
 
 export const COMPLEMENT_TARGETS = [10, 100, 1000, 10000]
 
+export const MIX_MODE = 'mix'
+export const PAPERS_PER_GAME = 30
+
+// Chaque mode déclare sa génération : le mode mixte les reprend tous automatiquement.
+export const GAME_MODES = [
+  {
+    id: 'calculs',
+    label: 'Calculs',
+    icon: '🧮',
+    sub: '+ − × ÷',
+    className: 'calculs',
+    playable: settings => hasNormalOps(settings),
+    generate: (settings, count, used) => generateNormalPapers(settings, count, used)
+  },
+  {
+    id: 'table',
+    label: 'Tables',
+    icon: '📋',
+    sub: 'Tables de 1 à 9',
+    className: 'table',
+    playable: settings => hasTableSelection(settings),
+    generate: (settings, count, used) => generateTablePapers(settings, count, used)
+  },
+  {
+    id: 'complements',
+    label: 'Compléments',
+    icon: '🎯',
+    sub: 'Jusqu’à 10, 100, 1000…',
+    className: 'complements',
+    playable: () => true,
+    generate: (settings, count, used) => generateComplementPapers(settings, count, used)
+  }
+]
+
+export const MIX_MODE_META = {
+  id: MIX_MODE,
+  label: 'Mode mixte',
+  icon: '🔀',
+  sub: 'Tous les modes',
+  className: 'mix'
+}
+
+export const MENU_MODES = [...GAME_MODES, MIX_MODE_META]
+export const ALL_GAME_MODES = MENU_MODES.map(mode => mode.id)
+
+export function gameModeMeta(id) {
+  return MENU_MODES.find(mode => mode.id === id) || MENU_MODES[0]
+}
+
+export function gameModeLabel(game) {
+  if (game.gameMode === 'complements') {
+    return `Compléments à ${(game.complementTarget || 10).toLocaleString('fr-FR')}`
+  }
+  return gameModeMeta(game.gameMode).label
+}
+
+export function gameModeIcon(game) {
+  return gameModeMeta(game.gameMode).icon
+}
+
 export function clone(value) {
   return JSON.parse(JSON.stringify(value))
 }
@@ -127,9 +187,7 @@ export function normalizeSettings(raw) {
   const base = defaultSettings()
   if (!raw || typeof raw !== 'object') return base
 
-  const gameMode = ['calculs', 'table', 'mix', 'complements'].includes(raw.gameMode)
-    ? raw.gameMode
-    : 'calculs'
+  const gameMode = ALL_GAME_MODES.includes(raw.gameMode) ? raw.gameMode : 'calculs'
 
   const settings = {
     ...base,
@@ -164,10 +222,10 @@ function hasTableSelection(settings) {
 
 export function isSettingsPlayable(settings) {
   if (!settings) return false
-  if (settings.gameMode === 'complements') return true
-  if (settings.gameMode === 'table') return hasTableSelection(settings)
-  if (settings.gameMode === 'mix') return hasNormalOps(settings) && hasTableSelection(settings)
-  return hasNormalOps(settings)
+  const mode = MENU_MODES.find(item => item.id === settings.gameMode)
+  if (!mode) return false
+  if (mode.id === MIX_MODE) return GAME_MODES.some(item => item.playable(settings))
+  return mode.playable(settings)
 }
 
 const MAX_DUPLICATE_RETRIES = 80
@@ -256,20 +314,19 @@ function shuffle(items) {
 
 export function generatePapers(settings) {
   const used = new Set()
+  const mode = MENU_MODES.find(item => item.id === settings.gameMode) || MENU_MODES[0]
 
-  if (settings.gameMode === 'complements') return generateComplementPapers(settings, 30)
+  if (mode.id !== MIX_MODE) return mode.generate(settings, PAPERS_PER_GAME, used)
 
-  if (settings.gameMode === 'table') return generateTablePapers(settings, 30, used)
+  const playableModes = GAME_MODES.filter(item => item.playable(settings))
+  const modes = playableModes.length ? playableModes : [GAME_MODES[0]]
+  const base = Math.floor(PAPERS_PER_GAME / modes.length)
+  const remainder = PAPERS_PER_GAME % modes.length
+  const papers = modes.flatMap((item, index) => (
+    item.generate(settings, base + (index < remainder ? 1 : 0), used)
+  ))
 
-  if (settings.gameMode === 'mix') {
-    const tablePapers = generateTablePapers(settings, 15, used)
-    const normalPapers = generateNormalPapers(settings, Math.max(0, 30 - tablePapers.length), used)
-    if (tablePapers.length === 0) return normalPapers
-    if (normalPapers.length === 0) return tablePapers
-    return shuffle([...normalPapers, ...tablePapers])
-  }
-
-  return generateNormalPapers(settings, 30, used)
+  return shuffle(papers)
 }
 
 function generateNormalPapers(settings, count, used = new Set()) {
@@ -283,7 +340,7 @@ function generateNormalPapers(settings, count, used = new Set()) {
   return papers
 }
 
-function generateComplementPapers(settings, count) {
+function generateComplementPapers(settings, count, used = new Set()) {
   const target = normalizeComplementTarget(settings.complementTarget)
   const pool = []
   for (let a = 1; a < target; a++) pool.push(a)
@@ -291,13 +348,21 @@ function generateComplementPapers(settings, count) {
 
   const papers = []
   let index = 0
+  let cycle = 0
   while (papers.length < count && pool.length > 0) {
-    if (index > 0 && index % pool.length === 0) shuffle(pool)
-    const a = pool[index % pool.length]
+    const position = index % pool.length
+    if (position === 0 && index > 0) {
+      cycle++
+      shuffle(pool)
+    }
+    const a = pool[position]
     index++
+    const question = `${a} + ? = ${target}`
+    if (cycle === 0 && used.has(question)) continue
+    used.add(question)
     papers.push({
       id: `p-${Date.now()}-${papers.length}-${Math.random().toString(36).slice(2, 6)}`,
-      question: `${a} + ? = ${target}`,
+      question,
       answer: target - a,
       op: '+',
       color: COLORS[rand(0, COLORS.length - 1)]
@@ -388,9 +453,7 @@ export function normalizeGame(raw) {
 
   const duration = clampInt(raw.duration, 10, 600, 120)
   const maxTimePerCalc = clampInt(raw.maxTimePerCalc, 5, 120, 30)
-  const gameMode = ['calculs', 'table', 'mix', 'complements'].includes(raw.gameMode)
-    ? raw.gameMode
-    : 'calculs'
+  const gameMode = ALL_GAME_MODES.includes(raw.gameMode) ? raw.gameMode : 'calculs'
 
   return {
     ...raw,
@@ -401,7 +464,7 @@ export function normalizeGame(raw) {
     mode: raw.mode === 'input' ? 'input' : 'flip',
     duration,
     maxTimePerCalc,
-    papers: uniquePapers(raw.papers, gameMode === 'complements'),
+    papers: uniquePapers(raw.papers, gameMode === 'complements' || gameMode === MIX_MODE),
     history: Array.isArray(raw.history) ? raw.history : [],
     answerLocked: Boolean(raw.answerLocked),
     streak: Number.isFinite(raw.streak) ? raw.streak : 0,

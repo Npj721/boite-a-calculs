@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { COMPLEMENT_TARGETS, DIFFICULTY_PRESETS } from '@/lib/game'
+import { COMPLEMENT_TARGETS, DIFFICULTY_PRESETS, MENU_MODES } from '@/lib/game'
 
 const props = defineProps({
   gameMode: String,
@@ -64,14 +64,18 @@ function u(op, key, val) {
     <div class="settings-body">
       <div class="setting-group">
         <div class="mode-selector">
-          <button :class="{ active: gameMode === 'calculs' }" @click="emit('update:gameMode', 'calculs')">🧮 Calculs</button>
-          <button :class="{ active: gameMode === 'table' }" @click="emit('update:gameMode', 'table')">📋 Tables</button>
-          <button :class="{ active: gameMode === 'mix' }" @click="emit('update:gameMode', 'mix')">🔀 Mixte</button>
-          <button :class="{ active: gameMode === 'complements' }" @click="emit('update:gameMode', 'complements')">🎯 Compléments</button>
+          <button
+            v-for="mode in MENU_MODES"
+            :key="mode.id"
+            :class="{ active: gameMode === mode.id }"
+            @click="emit('update:gameMode', mode.id)"
+          >{{ mode.icon }} {{ mode.label }}</button>
         </div>
       </div>
 
-      <div v-if="gameMode === 'complements'" class="setting-group">
+      <div v-if="gameMode === 'mix'" class="settings-section-label">Partie compléments</div>
+
+      <div v-if="gameMode === 'complements' || gameMode === 'mix'" class="setting-group">
         <div class="setting-title">Complément à atteindre</div>
         <p class="digits-hint">On donne le premier terme, tu trouves celui qui manque pour atteindre le complément choisi.</p>
         <div class="target-grid">
@@ -241,7 +245,7 @@ function u(op, key, val) {
       </template>
 
       <p v-if="invalid" class="settings-warn">
-        {{ gameMode === 'complements' ? 'Choisis un complément.' : gameMode === 'table' ? 'Choisis au moins une table et une opération.' : gameMode === 'mix' ? 'Choisis au moins un calcul et une table avec une opération.' : 'Choisis au moins une opération.' }}
+        {{ gameMode === 'complements' ? 'Choisis un complément.' : gameMode === 'table' ? 'Choisis au moins une table et une opération.' : gameMode === 'mix' ? 'Choisis au moins un mode de jeu.' : 'Choisis au moins une opération.' }}
       </p>
       <button class="btn btn-start-game" :disabled="invalid" @click="emit('start-game')">🏁 Démarrer la partie</button>
       <button class="btn btn-reset-config" @click="emit('reset-config')">↺ Réinitialiser</button>

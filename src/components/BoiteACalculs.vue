@@ -12,6 +12,7 @@ import GameSession from './GameSession.vue'
 import ResultsScreen from './ResultsScreen.vue'
 import ReviewStage from './ReviewStage.vue'
 import {
+  ALL_GAME_MODES,
   clone,
   createGame,
   defaultSettings,
@@ -124,7 +125,7 @@ watch(scores, () => {
 
 function openNewGame(mode) {
   const saved = loadDraft()
-  if (['calculs', 'table', 'mix', 'complements'].includes(mode)) saved.gameMode = mode
+  if (ALL_GAME_MODES.includes(mode)) saved.gameMode = mode
   draft.value = saved
   reviewTarget.value = null
   reviewFeedback.value = ''
