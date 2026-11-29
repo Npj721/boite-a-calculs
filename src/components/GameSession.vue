@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import GameBox from './GameBox.vue'
 import PaperCard from './PaperCard.vue'
+import BunnySprite from './BunnySprite.vue'
 import { formatTime, rand } from '@/lib/game'
 
 const props = defineProps({
@@ -17,6 +18,10 @@ const showConfetti = ref(false)
 const feedback = ref('')
 const showError = ref(false)
 const answerCorrect = ref(null)
+
+const bunny = ref(null)
+const bunnyForcedIdle = ref(false)
+let bunnyIdleTimeout = null
 
 let gameTimer = null
 let calcTimer = null
@@ -40,6 +45,25 @@ function clearPending() {
   if (confettiTimeout) clearTimeout(confettiTimeout)
   feedbackTimeout = null
   confettiTimeout = null
+}
+
+function forceBunnyIdle(ms = 1500) {
+  bunnyForcedIdle.value = true
+  if (bunnyIdleTimeout) clearTimeout(bunnyIdleTimeout)
+  bunnyIdleTimeout = setTimeout(() => {
+    bunnyForcedIdle.value = false
+    bunnyIdleTimeout = null
+  }, ms)
+}
+
+function clearBunnyIdle() {
+  if (bunnyIdleTimeout) clearTimeout(bunnyIdleTimeout)
+  bunnyIdleTimeout = null
+  bunnyForcedIdle.value = false
+}
+
+function playBunnyCorrect() {
+  bunny.value?.playOnce(Math.random() < 0.5 ? 'celebrating' : 'happy')
 }
 
 function flash(msg, ms = 1500) {
@@ -86,6 +110,14 @@ const modeTitle = computed(() => {
   if (game.gameMode === 'table') return '📋 Tables'
   if (game.gameMode === 'mix') return '🔀 Mixte'
   return '🧮 Calculs'
+})
+
+const bunnyAmbient = computed(() => {
+  if (bunnyForcedIdle.value) return 'idle'
+  if (game.phase === 'question') return 'thinking'
+  if (game.phase === 'answer' && game.mode === 'flip' && !game.answerLocked) return 'pointing'
+  if (game.phase === 'box' || game.phase === 'drawing') return 'counting'
+  return 'idle'
 })
 
 function startGameTimer() {
@@ -142,6 +174,7 @@ function finishGame(reason) {
   stopGameTimer()
   stopCalcTimer()
   clearPending()
+  clearBunnyIdle()
   game.status = 'finished'
   game.finishReason = reason
   game.phase = 'box'
@@ -166,6 +199,7 @@ function onCalcTimeout() {
   game.streak = 0
   game.total++
   flash('⏰ Temps écoulé !')
+  forceBunnyIdle()
   endQuestion()
 }
 
@@ -216,10 +250,12 @@ function checkAnswer() {
     game.correct++
     game.streak++
     burstConfetti()
+    playBunnyCorrect()
     flash(game.streak >= 5 ? 'INCROYABLE ! 🔥' : game.streak >= 3 ? 'Super série ! ⭐' : 'Bravo ! 👏')
   } else {
     game.streak = 0
     showError.value = true
+    forceBunnyIdle()
     later(() => { showError.value = false }, 600)
     flash(`Oups ! La réponse était ${game.currentPaper.answer} 💪`, 2000)
   }
@@ -235,6 +271,7 @@ function markCorrect() {
   game.total++
   game.streak++
   recordHistory(true)
+  playBunnyCorrect()
   flash(game.streak >= 5 ? 'INCROYABLE ! 🔥' : game.streak >= 3 ? 'Super série ! ⭐' : 'Bravo ! 👏')
   later(nextPaper, 800)
 }
@@ -245,6 +282,7 @@ function markWrong() {
   game.total++
   game.streak = 0
   recordHistory(false)
+  forceBunnyIdle()
   flash('Oups ! La prochaine fois 💪')
   later(nextPaper, 800)
 }
@@ -267,6 +305,7 @@ function exitToMenu() {
   stopGameTimer()
   stopCalcTimer()
   clearPending()
+  clearBunnyIdle()
   normalizeOnPause()
   emit('exit')
 }
@@ -302,6 +341,7 @@ onBeforeUnmount(() => {
   stopGameTimer()
   stopCalcTimer()
   clearPending()
+  clearBunnyIdle()
 })
 </script>
 
@@ -330,31 +370,37 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="game-area">
-      <GameBox
-        v-if="game.phase === 'box' || game.phase === 'drawing' || game.phase === 'empty'"
-        :remaining="remaining"
-        :phase="game.phase"
-        :message="message"
-        @draw-paper="drawPaper"
-      />
+      <div class="stage">
+        <div class="stage-center">
+          <GameBox
+            v-if="game.phase === 'box' || game.phase === 'drawing' || game.phase === 'empty'"
+            :remaining="remaining"
+            :phase="game.phase"
+            :message="message"
+            @draw-paper="drawPaper"
+          />
 
-      <PaperCard
-        v-if="game.currentPaper && (game.phase === 'question' || game.phase === 'answer')"
-        :current-paper="game.currentPaper"
-        :game-mode="game.gameMode"
-        :phase="game.phase"
-        :mode="game.mode"
-        :calc-percent="calcPercent"
-        :calc-urgent="calcUrgent"
-        :game-phase="game.status"
-        :answer-correct="answerCorrect"
-        v-model="userAnswer"
-        :show-error="showError"
-        @flip-paper="flipPaper"
-        @check-answer="checkAnswer"
-        @mark-correct="markCorrect"
-        @mark-wrong="markWrong"
-      />
+          <PaperCard
+            v-if="game.currentPaper && (game.phase === 'question' || game.phase === 'answer')"
+            :current-paper="game.currentPaper"
+            :game-mode="game.gameMode"
+            :phase="game.phase"
+            :mode="game.mode"
+            :calc-percent="calcPercent"
+            :calc-urgent="calcUrgent"
+            :game-phase="game.status"
+            :answer-correct="answerCorrect"
+            v-model="userAnswer"
+            :show-error="showError"
+            @flip-paper="flipPaper"
+            @check-answer="checkAnswer"
+            @mark-correct="markCorrect"
+            @mark-wrong="markWrong"
+          />
+        </div>
+
+        <BunnySprite ref="bunny" :ambient="bunnyAmbient" class="bunny" />
+      </div>
     </div>
 
     <div v-if="showConfetti" class="confetti-container">
@@ -526,6 +572,25 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
+.stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+}
+
+.stage-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.bunny {
+  align-self: center;
+}
+
 .confetti-container {
   position: fixed;
   top: 0;
@@ -548,6 +613,12 @@ onBeforeUnmount(() => {
 @keyframes confettiFall {
   0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
   100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+}
+
+@media (max-width: 480px) {
+  .stage { gap: 0.2rem; }
+  .stage-center :deep(.box) { width: 220px; height: 190px; }
+  .stage-center :deep(.paper-card) { width: min(230px, 68vw); height: min(290px, 48vh); }
 }
 
 @media (max-width: 420px) {
