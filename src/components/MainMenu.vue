@@ -218,6 +218,11 @@ async function confirmDelete(game) {
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
+  max-height: 35vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 0.25rem;
 }
 
 .game-card {
