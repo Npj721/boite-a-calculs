@@ -51,16 +51,26 @@ const currentFrame = computed(() => {
   return frames[Math.min(currentIndex.value, frames.length - 1)] || null
 })
 
-const spriteStyle = computed(() => {
+const canvasStyle = computed(() => {
+  const scale = height.value / SOURCE_SIZE
+  return {
+    width: `${SOURCE_SIZE * scale}px`,
+    height: `${SOURCE_SIZE * scale}px`
+  }
+})
+
+const frameStyle = computed(() => {
   const frame = currentFrame.value
   if (!frame) return {}
   const scale = height.value / SOURCE_SIZE
   return {
-    width: `${height.value}px`,
-    height: `${height.value}px`,
+    width: `${frame.frame.w * scale}px`,
+    height: `${frame.frame.h * scale}px`,
+    left: `${frame.spriteSourceSize.x * scale}px`,
+    top: `${frame.spriteSourceSize.y * scale}px`,
     backgroundImage: `url("${textureUrl}")`,
     backgroundSize: `${atlasSize.w * scale}px ${atlasSize.h * scale}px`,
-    backgroundPosition: `${(frame.spriteSourceSize.x - frame.frame.x) * scale}px ${(frame.spriteSourceSize.y - frame.frame.y) * scale}px`
+    backgroundPosition: `${-frame.frame.x * scale}px ${-frame.frame.y * scale}px`
   }
 })
 
@@ -115,14 +125,22 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="bunny-sprite" :style="spriteStyle" aria-hidden="true"></div>
+  <div class="bunny-canvas" :style="canvasStyle" aria-hidden="true">
+    <div class="bunny-frame" :style="frameStyle"></div>
+  </div>
 </template>
 
 <style scoped>
-.bunny-sprite {
+.bunny-canvas {
+  position: relative;
   flex-shrink: 0;
-  background-repeat: no-repeat;
+  overflow: hidden;
   pointer-events: none;
   filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.18));
+}
+
+.bunny-frame {
+  position: absolute;
+  background-repeat: no-repeat;
 }
 </style>
