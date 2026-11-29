@@ -615,8 +615,17 @@ onBeforeUnmount(() => {
   100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
 }
 
+@media (max-width: 767px) {
+  .stage {
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .bunny {
+    margin-top: -1rem;
+  }
+}
+
 @media (max-width: 480px) {
-  .stage { gap: 0.2rem; }
   .stage-center :deep(.box) { width: 220px; height: 190px; }
   .stage-center :deep(.paper-card) { width: min(230px, 68vw); height: min(290px, 48vh); }
 }

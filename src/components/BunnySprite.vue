@@ -34,10 +34,8 @@ function hasAnimation(name) {
 }
 
 function spriteHeight() {
-  if (typeof window === 'undefined') return 150
-  if (window.innerWidth < 480) return 120
-  if (window.innerWidth < 768) return 150
-  return 180
+  if (typeof window === 'undefined') return 320
+  return window.innerWidth < 768 ? 260 : 320
 }
 
 const height = ref(spriteHeight())
