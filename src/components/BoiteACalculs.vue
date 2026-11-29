@@ -99,7 +99,7 @@ watch(scores, () => {
 
 function openNewGame(mode) {
   const saved = loadDraft()
-  if (mode === 'calculs' || mode === 'table' || mode === 'mix') saved.gameMode = mode
+  if (['calculs', 'table', 'mix', 'complements'].includes(mode)) saved.gameMode = mode
   draft.value = saved
   reviewTarget.value = null
   reviewFeedback.value = ''
@@ -108,6 +108,10 @@ function openNewGame(mode) {
 
 function toggleDraftOp(op) {
   draft.value.opOptions = { ...draft.value.opOptions, [op]: !draft.value.opOptions[op] }
+}
+
+function updateComplementTarget(target) {
+  draft.value.complementTarget = target
 }
 
 function applyDifficulty(level) {
@@ -325,6 +329,7 @@ function cancelReview() {
     <SettingsPanel
       v-if="showSettings"
       :game-mode="draft.gameMode"
+      :complement-target="draft.complementTarget"
       :mode="draft.mode"
       :difficulty="draft.difficulty"
       :duration="draft.duration"
@@ -336,6 +341,7 @@ function cancelReview() {
       :invalid="draftInvalid"
       @toggle-settings="showSettings = false"
       @update:game-mode="draft.gameMode = $event"
+      @update:complement-target="updateComplementTarget"
       @update:mode="draft.mode = $event"
       @apply-difficulty="applyDifficulty"
       @update:duration="draft.duration = $event"

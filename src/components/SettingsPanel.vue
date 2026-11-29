@@ -1,9 +1,10 @@
 <script setup>
 import { computed } from 'vue'
-import { DIFFICULTY_PRESETS } from '@/lib/game'
+import { COMPLEMENT_TARGETS, DIFFICULTY_PRESETS } from '@/lib/game'
 
 const props = defineProps({
   gameMode: String,
+  complementTarget: { type: Number, default: 10 },
   mode: String,
   difficulty: { type: String, default: 'custom' },
   duration: Number,
@@ -18,6 +19,7 @@ const props = defineProps({
 const emit = defineEmits([
   'toggle-settings',
   'update:gameMode',
+  'update:complementTarget',
   'update:mode',
   'apply-difficulty',
   'update:duration',
@@ -65,6 +67,21 @@ function u(op, key, val) {
           <button :class="{ active: gameMode === 'calculs' }" @click="emit('update:gameMode', 'calculs')">🧮 Calculs</button>
           <button :class="{ active: gameMode === 'table' }" @click="emit('update:gameMode', 'table')">📋 Tables</button>
           <button :class="{ active: gameMode === 'mix' }" @click="emit('update:gameMode', 'mix')">🔀 Mixte</button>
+          <button :class="{ active: gameMode === 'complements' }" @click="emit('update:gameMode', 'complements')">🎯 Compléments</button>
+        </div>
+      </div>
+
+      <div v-if="gameMode === 'complements'" class="setting-group">
+        <div class="setting-title">Complément à atteindre</div>
+        <p class="digits-hint">On donne le premier terme, tu trouves celui qui manque pour atteindre le complément choisi.</p>
+        <div class="target-grid">
+          <button
+            v-for="target in COMPLEMENT_TARGETS"
+            :key="target"
+            class="target-btn"
+            :class="{ active: complementTarget === target }"
+            @click="emit('update:complementTarget', target)"
+          >{{ target.toLocaleString('fr-FR') }}</button>
         </div>
       </div>
 
@@ -224,7 +241,7 @@ function u(op, key, val) {
       </template>
 
       <p v-if="invalid" class="settings-warn">
-        {{ gameMode === 'table' ? 'Choisis au moins une table et une opération.' : gameMode === 'mix' ? 'Choisis au moins un calcul et une table avec une opération.' : 'Choisis au moins une opération.' }}
+        {{ gameMode === 'complements' ? 'Choisis un complément.' : gameMode === 'table' ? 'Choisis au moins une table et une opération.' : gameMode === 'mix' ? 'Choisis au moins un calcul et une table avec une opération.' : 'Choisis au moins une opération.' }}
       </p>
       <button class="btn btn-start-game" :disabled="invalid" @click="emit('start-game')">🏁 Démarrer la partie</button>
       <button class="btn btn-reset-config" @click="emit('reset-config')">↺ Réinitialiser</button>
@@ -498,12 +515,13 @@ select.range-input {
 }
 
 .mode-selector {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
   gap: 0.4rem;
 }
 
 .mode-selector button {
-  flex: 1;
+  width: 100%;
   padding: 0.7rem 0.5rem;
   border: 3px solid #ddd;
   border-radius: 12px;
@@ -597,6 +615,34 @@ select.range-input {
 
 .op-btn:nth-child(1).active { color: #FFB347; border-color: #FFB347; }
 .op-btn:nth-child(2).active { color: #A8E6CF; border-color: #A8E6CF; }
+
+.target-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.target-btn {
+  height: 44px;
+  border: 3px solid #ddd;
+  border-radius: 12px;
+  background: #f5f5f5;
+  font-size: 1.1rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: #999;
+  font-family: inherit;
+}
+
+.target-btn.active {
+  border-color: #FFB347;
+  background: white;
+  color: #333;
+  transform: scale(1.05);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
 
 .table-grid {
   display: grid;

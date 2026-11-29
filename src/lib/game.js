@@ -1,5 +1,7 @@
 export const COLORS = ['#FF6B6B', '#4ECDC4', '#FFE66D', '#A8E6CF', '#FFB347', '#E8A0BF', '#95E1D3', '#F38181']
 
+export const COMPLEMENT_TARGETS = [10, 100, 1000, 10000]
+
 export function clone(value) {
   return JSON.parse(JSON.stringify(value))
 }
@@ -12,6 +14,11 @@ function clampInt(value, min, max, fallback) {
   const n = Number(value)
   if (!Number.isFinite(n)) return fallback
   return Math.min(max, Math.max(min, Math.round(n)))
+}
+
+function normalizeComplementTarget(value) {
+  const n = Number(value)
+  return COMPLEMENT_TARGETS.includes(n) ? n : COMPLEMENT_TARGETS[0]
 }
 
 export function digitRange(digits) {
@@ -104,6 +111,7 @@ export const DIFFICULTY_LEVELS = ['easy', 'medium', 'hard', 'custom']
 export function defaultSettings() {
   return {
     gameMode: 'calculs',
+    complementTarget: COMPLEMENT_TARGETS[0],
     mode: 'flip',
     difficulty: 'custom',
     duration: 120,
@@ -119,12 +127,15 @@ export function normalizeSettings(raw) {
   const base = defaultSettings()
   if (!raw || typeof raw !== 'object') return base
 
-  const gameMode = raw.gameMode === 'table' || raw.gameMode === 'mix' ? raw.gameMode : 'calculs'
+  const gameMode = ['calculs', 'table', 'mix', 'complements'].includes(raw.gameMode)
+    ? raw.gameMode
+    : 'calculs'
 
   const settings = {
     ...base,
     ...raw,
     gameMode,
+    complementTarget: normalizeComplementTarget(raw.complementTarget),
     mode: raw.mode === 'input' ? 'input' : 'flip',
     difficulty: DIFFICULTY_LEVELS.includes(raw.difficulty) ? raw.difficulty : 'custom',
     duration: clampInt(raw.duration, 10, 600, base.duration),
@@ -153,6 +164,7 @@ function hasTableSelection(settings) {
 
 export function isSettingsPlayable(settings) {
   if (!settings) return false
+  if (settings.gameMode === 'complements') return true
   if (settings.gameMode === 'table') return hasTableSelection(settings)
   if (settings.gameMode === 'mix') return hasNormalOps(settings) && hasTableSelection(settings)
   return hasNormalOps(settings)
@@ -245,6 +257,8 @@ function shuffle(items) {
 export function generatePapers(settings) {
   const used = new Set()
 
+  if (settings.gameMode === 'complements') return generateComplementPapers(settings, 30)
+
   if (settings.gameMode === 'table') return generateTablePapers(settings, 30, used)
 
   if (settings.gameMode === 'mix') {
@@ -265,6 +279,29 @@ function generateNormalPapers(settings, count, used = new Set()) {
     if (!paper) break
     used.add(paper.question)
     papers.push(paper)
+  }
+  return papers
+}
+
+function generateComplementPapers(settings, count) {
+  const target = normalizeComplementTarget(settings.complementTarget)
+  const pool = []
+  for (let a = 1; a < target; a++) pool.push(a)
+  shuffle(pool)
+
+  const papers = []
+  let index = 0
+  while (papers.length < count && pool.length > 0) {
+    if (index > 0 && index % pool.length === 0) shuffle(pool)
+    const a = pool[index % pool.length]
+    index++
+    papers.push({
+      id: `p-${Date.now()}-${papers.length}-${Math.random().toString(36).slice(2, 6)}`,
+      question: `${a} + ? = ${target}`,
+      answer: target - a,
+      op: '+',
+      color: COLORS[rand(0, COLORS.length - 1)]
+    })
   }
   return papers
 }
@@ -313,6 +350,7 @@ export function createGame(settings) {
     id: `g-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     createdAt: Date.now(),
     gameMode: normalized.gameMode,
+    complementTarget: normalized.complementTarget,
     mode: normalized.mode,
     duration: normalized.duration,
     maxTimePerCalc: normalized.maxTimePerCalc,
@@ -335,11 +373,11 @@ export function createGame(settings) {
   }
 }
 
-function uniquePapers(papers) {
+function uniquePapers(papers, allowDuplicates = false) {
   const seen = new Set()
   return papers.filter(paper => {
     if (!paper || typeof paper.question !== 'string' || !Number.isFinite(paper.answer)) return false
-    if (seen.has(paper.question)) return false
+    if (!allowDuplicates && seen.has(paper.question)) return false
     seen.add(paper.question)
     return true
   })
@@ -350,16 +388,20 @@ export function normalizeGame(raw) {
 
   const duration = clampInt(raw.duration, 10, 600, 120)
   const maxTimePerCalc = clampInt(raw.maxTimePerCalc, 5, 120, 30)
+  const gameMode = ['calculs', 'table', 'mix', 'complements'].includes(raw.gameMode)
+    ? raw.gameMode
+    : 'calculs'
 
   return {
     ...raw,
     id: typeof raw.id === 'string' ? raw.id : `g-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
-    gameMode: raw.gameMode === 'table' || raw.gameMode === 'mix' ? raw.gameMode : 'calculs',
+    gameMode,
+    complementTarget: normalizeComplementTarget(raw.complementTarget),
     mode: raw.mode === 'input' ? 'input' : 'flip',
     duration,
     maxTimePerCalc,
-    papers: uniquePapers(raw.papers),
+    papers: uniquePapers(raw.papers, gameMode === 'complements'),
     history: Array.isArray(raw.history) ? raw.history : [],
     answerLocked: Boolean(raw.answerLocked),
     streak: Number.isFinite(raw.streak) ? raw.streak : 0,

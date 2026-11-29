@@ -82,6 +82,7 @@ const message = computed(() => {
 })
 
 const modeTitle = computed(() => {
+  if (game.gameMode === 'complements') return `🎯 Compléments à ${(game.complementTarget || 10).toLocaleString('fr-FR')}`
   if (game.gameMode === 'table') return '📋 Tables'
   if (game.gameMode === 'mix') return '🔀 Mixte'
   return '🧮 Calculs'
@@ -340,6 +341,7 @@ onBeforeUnmount(() => {
       <PaperCard
         v-if="game.currentPaper && (game.phase === 'question' || game.phase === 'answer')"
         :current-paper="game.currentPaper"
+        :game-mode="game.gameMode"
         :phase="game.phase"
         :mode="game.mode"
         :calc-percent="calcPercent"

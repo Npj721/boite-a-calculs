@@ -15,6 +15,7 @@ function gamePercent(game) {
 }
 
 function gameLabel(game) {
+  if (game.gameMode === 'complements') return `Compléments à ${(game.complementTarget || 10).toLocaleString('fr-FR')}`
   if (game.gameMode === 'table') return 'Tables'
   if (game.gameMode === 'mix') return 'Mixte'
   return 'Calculs'
@@ -25,6 +26,7 @@ function modeLabel(game) {
 }
 
 function gameIcon(game) {
+  if (game.gameMode === 'complements') return '🎯'
   if (game.gameMode === 'table') return '📋'
   if (game.gameMode === 'mix') return '🔀'
   return '🧮'
@@ -69,6 +71,11 @@ async function confirmDelete(game) {
           <span class="choice-icon">🔀</span>
           <span class="choice-title">Mode mixte</span>
           <span class="choice-sub">Calculs + tables</span>
+        </button>
+        <button class="mode-choice complements" @click="emit('new-game', 'complements')">
+          <span class="choice-icon">🎯</span>
+          <span class="choice-title">Compléments</span>
+          <span class="choice-sub">Jusqu’à 10, 100, 1000…</span>
         </button>
       </div>
     </div>
@@ -179,6 +186,7 @@ async function confirmDelete(game) {
 .mode-choice.calculs { background: linear-gradient(135deg, #FF6B6B, #ee5a24); }
 .mode-choice.mix { background: linear-gradient(135deg, #667eea, #764ba2); }
 .mode-choice.table { background: linear-gradient(135deg, #4ECDC4, #44B09E); }
+.mode-choice.complements { background: linear-gradient(135deg, #FFB347, #f39c12); }
 
 .mode-choice:hover {
   transform: translateY(-3px);

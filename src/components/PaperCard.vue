@@ -1,6 +1,7 @@
 <script setup>
 defineProps({
   currentPaper: Object,
+  gameMode: String,
   phase: String,
   mode: String,
   calcPercent: Number,
@@ -36,13 +37,13 @@ const emit = defineEmits([
           ></div>
         </div>
         <div class="paper-front">
-          <div class="paper-label">Calcule :</div>
+          <div class="paper-label">{{ gameMode === 'complements' ? 'Complète :' : 'Calcule :' }}</div>
           <div class="paper-question">{{ currentPaper.question }}</div>
           <div class="paper-hint" v-if="mode === 'flip'">Clique pour voir la réponse</div>
           <div class="paper-hint" v-else>Écris ta réponse puis valide</div>
         </div>
         <div class="paper-back">
-          <div class="paper-label">Résultat :</div>
+          <div class="paper-label">{{ gameMode === 'complements' ? 'Terme manquant :' : 'Résultat :' }}</div>
           <div class="paper-answer">{{ currentPaper.answer }}</div>
           <div
             v-if="mode === 'input' && answerCorrect !== null"
