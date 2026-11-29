@@ -1,6 +1,11 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import Swal from 'sweetalert2'
+import menuBackground from '@/assets/backgrounds/menu.png'
+import background3 from '@/assets/backgrounds/Background_3.png'
+import background4 from '@/assets/backgrounds/Background_4.png'
+import background5 from '@/assets/backgrounds/Background_5.png'
+import background6 from '@/assets/backgrounds/Background_6.png'
 import MainMenu from './MainMenu.vue'
 import SettingsPanel from './SettingsPanel.vue'
 import GameSession from './GameSession.vue'
@@ -20,6 +25,12 @@ import {
 const GAMES_KEY = 'boiteacalculs-games-v2'
 const SCORES_KEY = 'boiteacalculs-scores'
 const SETTINGS_KEY = 'boiteacalculs-settings-v2'
+
+const GAME_BACKGROUNDS = [background3, background4, background5, background6]
+
+function randomGameBackground() {
+  return GAME_BACKGROUNDS[rand(0, GAME_BACKGROUNDS.length - 1)]
+}
 
 const games = ref(loadGames())
 const scores = ref(loadScores())
@@ -46,6 +57,20 @@ const resultPercent = computed(() => {
   const game = resultGame.value
   return game && game.total ? Math.round(game.correct / game.total * 100) : 0
 })
+
+const activeBackground = computed(() => {
+  if (view.value === 'game' && activeGame.value) {
+    return activeGame.value.background || GAME_BACKGROUNDS[0]
+  }
+  if (view.value === 'results' && resultGame.value) {
+    return resultGame.value.background || GAME_BACKGROUNDS[0]
+  }
+  return menuBackground
+})
+
+const backgroundStyle = computed(() => ({
+  backgroundImage: `linear-gradient(rgba(20, 20, 45, 0.12), rgba(20, 20, 45, 0.12)), url("${activeBackground.value}")`
+}))
 
 function bestOf(list) {
   if (!list || list.length === 0) return null
@@ -133,6 +158,7 @@ function resetDraft() {
 function startNewGame() {
   if (draftInvalid.value) return
   const game = createGame(draft.value)
+  game.background = randomGameBackground()
   games.value.push(game)
   saveDraft()
   showSettings.value = false
@@ -143,7 +169,9 @@ function startNewGame() {
 }
 
 function resumeGame(id) {
-  if (!games.value.some(game => game.id === id)) return
+  const game = games.value.find(item => item.id === id)
+  if (!game) return
+  if (!game.background) game.background = randomGameBackground()
   activeGameId.value = id
   view.value = 'game'
 }
@@ -283,7 +311,7 @@ function cancelReview() {
 </script>
 
 <template>
-  <div class="boite-container">
+  <div class="boite-container" :style="backgroundStyle">
     <MainMenu
       v-if="view === 'menu'"
       :games="games"
@@ -385,6 +413,10 @@ function cancelReview() {
   position: relative;
   overflow-y: auto;
   color: #333;
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 .feedback {
