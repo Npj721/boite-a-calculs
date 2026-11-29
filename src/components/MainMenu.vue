@@ -53,9 +53,7 @@ async function confirmDelete(game) {
 <template>
   <div class="main-menu">
     <div class="menu-hero">
-      <span class="hero-icon">🧮</span>
       <h1 class="hero-title">Boîte à Calculs</h1>
-      <p class="hero-sub">Reprends une partie ou lance-toi dans un nouveau défi !</p>
       <div class="mode-buttons">
         <button class="mode-choice calculs" @click="emit('new-game', 'calculs')">
           <span class="choice-icon">🧮</span>
