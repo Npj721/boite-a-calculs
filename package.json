@@ -16,6 +16,7 @@
     "vue": "beta"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^8.3.4",
     "@vitejs/plugin-vue": "^6.0.6",
     "vite": "^8.0.8",
