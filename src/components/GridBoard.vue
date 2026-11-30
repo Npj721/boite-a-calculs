@@ -142,30 +142,6 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="grid-board">
-    <div class="grid-bar" :class="{ editing: activeCell }">
-      <template v-if="activeCell && activeCoords">
-        <span class="bar-coords">Ligne {{ activeCoords.row }} · Colonne {{ activeCoords.col }}</span>
-        <input
-          ref="inputEl"
-          v-model="answer"
-          class="grid-input"
-          :class="{ shake: inputError }"
-          type="number"
-          inputmode="numeric"
-          placeholder="?"
-          @input="inputError = false"
-          @keydown.enter.prevent="submit"
-          @keydown.esc="closeCell"
-        />
-        <button class="bar-btn validate" @click="submit">Valider ✅</button>
-        <button class="bar-btn cancel" title="Annuler" @click="closeCell">✕</button>
-      </template>
-      <template v-else>
-        <span class="bar-hint">Chaque case augmente de 1 · clique sur un « ? » pour trouver le nombre.</span>
-        <span class="bar-left">🔎 {{ hiddenLeft }} / {{ hiddenTotal }}</span>
-      </template>
-    </div>
-
     <div ref="scrollEl" class="grid-scroll">
       <div class="grid" :style="gridStyle">
         <button
@@ -184,11 +160,36 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
+
+    <div class="grid-bar" :class="{ editing: activeCell }">
+      <template v-if="activeCell && activeCoords">
+        <span class="bar-coords">L{{ activeCoords.row }} · C{{ activeCoords.col }}</span>
+        <input
+          ref="inputEl"
+          v-model="answer"
+          class="grid-input"
+          :class="{ shake: inputError }"
+          type="number"
+          inputmode="numeric"
+          placeholder="?"
+          @input="inputError = false"
+          @keydown.enter.prevent="submit"
+          @keydown.esc="closeCell"
+        />
+        <button class="bar-btn validate" @click="submit">Valider ✅</button>
+        <button class="bar-btn cancel" title="Annuler" @click="closeCell">✕</button>
+      </template>
+      <template v-else>
+        <span class="bar-hint">Clique sur un « ? » pour deviner le nombre (+1 par case).</span>
+        <span class="bar-left">🔎 {{ hiddenLeft }} / {{ hiddenTotal }}</span>
+      </template>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .grid-board {
+  position: relative;
   flex: 1;
   min-height: 0;
   width: 100%;
@@ -198,7 +199,11 @@ onBeforeUnmount(() => {
 }
 
 .grid-bar {
-  min-height: 52px;
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  flex-shrink: 0;
+  min-height: 56px;
   display: flex;
   align-items: center;
   justify-content: center;

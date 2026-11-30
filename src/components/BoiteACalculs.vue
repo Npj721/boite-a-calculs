@@ -330,7 +330,11 @@ function cancelReview() {
 </script>
 
 <template>
-  <div class="boite-container" :style="backgroundStyle">
+  <div
+    class="boite-container"
+    :class="{ 'grid-view': view === 'game' && activeGame && activeGame.gameMode === 'grid' }"
+    :style="backgroundStyle"
+  >
     <MainMenu
       v-if="view === 'menu'"
       :games="games"
@@ -448,6 +452,13 @@ function cancelReview() {
   background-size: cover;
   background-repeat: no-repeat;
   background-attachment: fixed;
+}
+
+/* La vue grille doit tenir dans l'écran : c'est la grille elle-même qui défile. */
+.boite-container.grid-view {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .feedback {

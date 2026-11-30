@@ -488,7 +488,8 @@ onBeforeUnmount(() => {
 }
 
 .game-session.grid-session {
-  height: calc(100dvh - 1.6rem);
+  height: 100%;
+  min-height: 0;
 }
 
 .grid-session .header { margin-bottom: 0.35rem; }
