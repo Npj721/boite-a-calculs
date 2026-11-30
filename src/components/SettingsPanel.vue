@@ -1,6 +1,13 @@
 <script setup>
 import { computed } from 'vue'
-import { COMPLEMENT_TARGETS, DIFFICULTY_PRESETS, MENU_MODES } from '@/lib/game'
+import {
+  COMPLEMENT_TARGETS,
+  DIFFICULTY_PRESETS,
+  GRID_DIFFICULTY_PERCENT,
+  GRID_MAX_COLS,
+  GRID_MAX_ROWS,
+  MENU_MODES
+} from '@/lib/game'
 
 const props = defineProps({
   gameMode: String,
@@ -13,6 +20,11 @@ const props = defineProps({
   localConfig: Object,
   tableOps: Object,
   selectedTables: Object,
+  gridCols: { type: Number, default: 10 },
+  gridRows: { type: Number, default: 10 },
+  gridPercent: { type: Number, default: 10 },
+  gridStartMin: { type: Number, default: 0 },
+  gridStartMax: { type: Number, default: 100 },
   invalid: Boolean,
 })
 
@@ -28,6 +40,11 @@ const emit = defineEmits([
   'update-config',
   'update:tableOps',
   'update:selectedTables',
+  'update:gridCols',
+  'update:gridRows',
+  'update:gridPercent',
+  'update:gridStartMin',
+  'update:gridStartMax',
   'reset-config',
   'start-game'
 ])
@@ -46,6 +63,63 @@ const presetHint = computed(() => {
   const option = difficultyOptions.find(item => item.key === props.difficulty)
   return option ? option.description : ''
 })
+
+const gridDifficultyOptions = [
+  ...Object.entries(GRID_DIFFICULTY_PERCENT).map(([key, percent]) => ({
+    key,
+    percent,
+    label: DIFFICULTY_PRESETS[key].label,
+    icon: DIFFICULTY_PRESETS[key].icon
+  })),
+  { key: 'custom', percent: null, label: 'Custom', icon: '🛠️' }
+]
+
+const gridSizePresets = [
+  { label: '10 × 10', cols: 10, rows: 10 },
+  { label: '20 × 10', cols: 20, rows: 10 },
+  { label: '25 × 4', cols: 25, rows: 4 },
+  { label: '50 × 35', cols: 50, rows: 35 }
+]
+
+const gridStartPresets = [
+  { label: '0 – 100', min: 0, max: 100 },
+  { label: '0 – 1 000', min: 0, max: 1000 },
+  { label: '0 – 10 000', min: 0, max: 10000 }
+]
+
+const gridCellTotal = computed(() => Math.max(0, Number(props.gridCols) * Number(props.gridRows)))
+
+const gridHiddenPreview = computed(() => {
+  const total = Math.max(1, gridCellTotal.value)
+  const percent = Math.min(50, Math.max(1, Number(props.gridPercent) || 1))
+  return Math.min(total, Math.max(1, Math.round(total * percent / 100)))
+})
+
+function applyGridSize(preset) {
+  emit('update:gridCols', preset.cols)
+  emit('update:gridRows', preset.rows)
+}
+
+function isGridSize(preset) {
+  return props.gridCols === preset.cols && props.gridRows === preset.rows
+}
+
+function applyGridStart(preset) {
+  emit('update:gridStartMin', preset.min)
+  emit('update:gridStartMax', preset.max)
+}
+
+function isGridStart(preset) {
+  return props.gridStartMin === preset.min && props.gridStartMax === preset.max
+}
+
+function updateGridPercent(value) {
+  if (value === '') return
+  const percent = Number(value)
+  if (!Number.isFinite(percent)) return
+  emit('update:gridPercent', percent)
+  emit('apply-difficulty', 'custom')
+}
 
 function u(op, key, val) {
   emit('update-config', { op, key, val })
@@ -72,6 +146,104 @@ function u(op, key, val) {
           >{{ mode.icon }} {{ mode.label }}</button>
         </div>
       </div>
+
+      <template v-if="gameMode === 'grid'">
+        <div class="setting-group">
+          <div class="setting-title">Taille de la grille</div>
+          <div class="range-row">
+            <label>Col.</label>
+            <input
+              class="range-input range-full"
+              type="number"
+              min="1"
+              :max="GRID_MAX_COLS"
+              :value="gridCols"
+              @input="emit('update:gridCols', +$event.target.value)"
+            >
+            <span class="range-sep">×</span>
+            <label>Lig.</label>
+            <input
+              class="range-input range-full"
+              type="number"
+              min="1"
+              :max="GRID_MAX_ROWS"
+              :value="gridRows"
+              @input="emit('update:gridRows', +$event.target.value)"
+            >
+          </div>
+          <div class="grid-presets">
+            <button
+              v-for="preset in gridSizePresets"
+              :key="preset.label"
+              class="grid-preset-btn"
+              :class="{ active: isGridSize(preset) }"
+              @click="applyGridSize(preset)"
+            >{{ preset.label }}</button>
+          </div>
+          <p class="digits-hint">
+            {{ gridCellTotal }} case{{ gridCellTotal > 1 ? 's' : '' }} · la grille est scrollable si elle dépasse l’écran.
+          </p>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-title">Valeur de départ</div>
+          <p class="digits-hint">Un premier nombre est tiré au hasard dans la plage, puis chaque case augmente de 1.</p>
+          <div class="grid-presets grid-presets-3">
+            <button
+              v-for="preset in gridStartPresets"
+              :key="preset.label"
+              class="grid-preset-btn"
+              :class="{ active: isGridStart(preset) }"
+              @click="applyGridStart(preset)"
+            >{{ preset.label }}</button>
+          </div>
+          <div class="range-row">
+            <label>De</label>
+            <input
+              class="range-input range-full"
+              type="number"
+              :value="gridStartMin"
+              @input="emit('update:gridStartMin', +$event.target.value)"
+            >
+            <span class="range-sep">à</span>
+            <input
+              class="range-input range-full"
+              type="number"
+              :value="gridStartMax"
+              @input="emit('update:gridStartMax', +$event.target.value)"
+            >
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-title">Cases à trouver</div>
+          <div class="difficulty-selector">
+            <button
+              v-for="option in gridDifficultyOptions"
+              :key="option.key"
+              class="difficulty-btn"
+              :class="{ active: difficulty === option.key }"
+              @click="emit('apply-difficulty', option.key)"
+            >
+              <span class="difficulty-icon">{{ option.icon }}</span>
+              <span>{{ option.label }}</span>
+              <span class="difficulty-percent">{{ option.percent ? option.percent + ' %' : 'libre' }}</span>
+            </button>
+          </div>
+          <div class="range-row">
+            <label>%</label>
+            <input
+              class="range-input range-full"
+              type="number"
+              min="1"
+              max="50"
+              :value="gridPercent"
+              @input="updateGridPercent($event.target.value)"
+            >
+            <span class="range-label">≈ {{ gridHiddenPreview }} case{{ gridHiddenPreview > 1 ? 's' : '' }} à trouver</span>
+          </div>
+        </div>
+      </template>
 
       <div v-if="gameMode === 'mix'" class="settings-section-label">Partie compléments</div>
 
@@ -128,7 +300,7 @@ function u(op, key, val) {
         </div>
       </div>
 
-      <div class="setting-group">
+      <div v-if="gameMode !== 'grid'" class="setting-group">
         <div class="setting-title">Mode de réponse</div>
         <div class="mode-toggle">
           <span class="mode-label" :class="{ active: mode === 'flip' }" @click="emit('update:mode', 'flip')">🃏 Retourner</span>
@@ -245,7 +417,7 @@ function u(op, key, val) {
       </template>
 
       <p v-if="invalid" class="settings-warn">
-        {{ gameMode === 'complements' ? 'Choisis un complément.' : gameMode === 'table' ? 'Choisis au moins une table et une opération.' : gameMode === 'mix' ? 'Choisis au moins un mode de jeu.' : 'Choisis au moins une opération.' }}
+        {{ gameMode === 'complements' ? 'Choisis un complément.' : gameMode === 'table' ? 'Choisis au moins une table et une opération.' : gameMode === 'mix' ? 'Choisis au moins un mode de jeu.' : gameMode === 'grid' ? 'Choisis une taille de grille et un pourcentage valides.' : 'Choisis au moins une opération.' }}
       </p>
       <button class="btn btn-start-game" :disabled="invalid" @click="emit('start-game')">🏁 Démarrer la partie</button>
       <button class="btn btn-reset-config" @click="emit('reset-config')">↺ Réinitialiser</button>
@@ -363,6 +535,7 @@ function u(op, key, val) {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 0.35rem;
   padding: 0.6rem 0.4rem;
   border: 3px solid #ddd;
@@ -619,6 +792,47 @@ select.range-input {
 
 .op-btn:nth-child(1).active { color: #FFB347; border-color: #FFB347; }
 .op-btn:nth-child(2).active { color: #A8E6CF; border-color: #A8E6CF; }
+
+.grid-presets {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.grid-presets-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.grid-preset-btn {
+  height: 38px;
+  border: 3px solid #ddd;
+  border-radius: 10px;
+  background: #f5f5f5;
+  font-size: 0.9rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: #999;
+  font-family: inherit;
+}
+
+.grid-preset-btn.active {
+  border-color: #5B86E5;
+  background: white;
+  color: #333;
+  transform: scale(1.03);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.difficulty-percent {
+  width: 100%;
+  font-size: 0.7rem;
+  font-weight: bold;
+  color: #999;
+}
+
+.difficulty-btn.active .difficulty-percent { color: #5B86E5; }
 
 .target-grid {
   display: grid;

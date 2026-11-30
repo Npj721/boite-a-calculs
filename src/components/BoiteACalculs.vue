@@ -17,6 +17,7 @@ import {
   createGame,
   defaultSettings,
   DIFFICULTY_PRESETS,
+  GRID_DIFFICULTY_PERCENT,
   isSettingsPlayable,
   normalizeGame,
   normalizeSettings,
@@ -127,9 +128,17 @@ function openNewGame(mode) {
   const saved = loadDraft()
   if (ALL_GAME_MODES.includes(mode)) saved.gameMode = mode
   draft.value = saved
+  if (mode === 'grid') updateGameMode('grid')
   reviewTarget.value = null
   reviewFeedback.value = ''
   showSettings.value = true
+}
+
+function updateGameMode(mode) {
+  draft.value.gameMode = mode
+  if (mode === 'grid' && GRID_DIFFICULTY_PERCENT[draft.value.difficulty]) {
+    draft.value.gridPercent = GRID_DIFFICULTY_PERCENT[draft.value.difficulty]
+  }
 }
 
 function toggleDraftOp(op) {
@@ -142,6 +151,9 @@ function updateComplementTarget(target) {
 
 function applyDifficulty(level) {
   draft.value.difficulty = level
+  if (GRID_DIFFICULTY_PERCENT[level]) {
+    draft.value.gridPercent = GRID_DIFFICULTY_PERCENT[level]
+  }
   const preset = DIFFICULTY_PRESETS[level]
   if (!preset) return
   draft.value.opOptions = clone(preset.opOptions)
@@ -367,9 +379,14 @@ function cancelReview() {
       :local-config="draft.config"
       :table-ops="draft.tableOps"
       :selected-tables="draft.selectedTables"
+      :grid-cols="draft.gridCols"
+      :grid-rows="draft.gridRows"
+      :grid-percent="draft.gridPercent"
+      :grid-start-min="draft.gridStartMin"
+      :grid-start-max="draft.gridStartMax"
       :invalid="draftInvalid"
       @toggle-settings="showSettings = false"
-      @update:game-mode="draft.gameMode = $event"
+      @update:game-mode="updateGameMode"
       @update:complement-target="updateComplementTarget"
       @update:mode="draft.mode = $event"
       @apply-difficulty="applyDifficulty"
@@ -379,6 +396,11 @@ function cancelReview() {
       @update-config="handleUpdateConfig"
       @update:table-ops="draft.tableOps = $event"
       @update:selected-tables="draft.selectedTables = $event"
+      @update:grid-cols="draft.gridCols = $event"
+      @update:grid-rows="draft.gridRows = $event"
+      @update:grid-percent="draft.gridPercent = $event"
+      @update:grid-start-min="draft.gridStartMin = $event"
+      @update:grid-start-max="draft.gridStartMax = $event"
       @reset-config="resetDraft"
       @start-game="startNewGame"
     />

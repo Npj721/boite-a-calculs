@@ -26,6 +26,11 @@ function gameIcon(game) {
   return gameModeIcon(game)
 }
 
+function gridLeft(game) {
+  if (!game.grid) return 0
+  return game.grid.cells.filter(cell => cell.hidden && !cell.revealed).length
+}
+
 async function confirmDelete(game) {
   const result = await Swal.fire({
     title: 'Supprimer cette partie ?',
@@ -74,7 +79,8 @@ async function confirmDelete(game) {
               <div class="game-meta">
                 <span :class="{ urgent: game.timeRemaining <= 30 }">⏱️ {{ formatTime(game.timeRemaining) }}</span>
                 <span>✅ {{ game.correct }}/{{ game.total }}</span>
-                <span>📄 {{ game.papers.length }}</span>
+                <span v-if="game.gameMode === 'grid'">🔎 {{ gridLeft(game) }}</span>
+                <span v-else>📄 {{ game.papers.length }}</span>
               </div>
             </div>
             <div class="game-score">{{ gamePercent(game) }}%</div>
@@ -171,6 +177,7 @@ async function confirmDelete(game) {
 .mode-choice.mix { background: linear-gradient(135deg, #667eea, #764ba2); }
 .mode-choice.table { background: linear-gradient(135deg, #4ECDC4, #44B09E); }
 .mode-choice.complements { background: linear-gradient(135deg, #FFB347, #f39c12); }
+.mode-choice.grid { background: linear-gradient(135deg, #7F7FD5, #5B86E5); }
 
 .mode-choice:hover {
   transform: translateY(-3px);

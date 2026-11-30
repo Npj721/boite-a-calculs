@@ -3,7 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import GameBox from './GameBox.vue'
 import PaperCard from './PaperCard.vue'
 import BunnySprite from './BunnySprite.vue'
-import { formatTime, gameModeIcon, gameModeLabel, rand } from '@/lib/game'
+import GridBoard from './GridBoard.vue'
+import { COLORS, formatTime, gameModeIcon, gameModeLabel, isGridComplete, rand } from '@/lib/game'
 
 const props = defineProps({
   game: { type: Object, required: true }
@@ -84,11 +85,15 @@ function burstConfetti() {
   }, 1500)
 }
 
+const isGrid = computed(() => game.gameMode === 'grid' && Boolean(game.grid))
+const gridHiddenTotal = computed(() => game.grid ? game.grid.cells.filter(cell => cell.hidden).length : 0)
+const gridHiddenLeft = computed(() => game.grid ? game.grid.cells.filter(cell => cell.hidden && !cell.revealed).length : 0)
+
 const remaining = computed(() => game.papers.length)
 const calcPercent = computed(() => game.maxTimePerCalc ? (game.calcTimeLeft / game.maxTimePerCalc) * 100 : 0)
 const calcUrgent = computed(() => game.calcTimeLeft <= 10)
 const timerUrgent = computed(() => game.timeRemaining <= 30)
-const timerPaused = computed(() => game.phase !== 'question')
+const timerPaused = computed(() => game.phase !== 'question' && game.phase !== 'grid')
 const scorePercent = computed(() => game.total ? Math.round(game.correct / game.total * 100) : 0)
 const formattedTime = computed(() => formatTime(game.timeRemaining))
 
@@ -118,7 +123,7 @@ const bunnyAmbient = computed(() => {
 function startGameTimer() {
   stopGameTimer()
   gameTimer = setInterval(() => {
-    if (game.phase !== 'question') return
+    if (game.phase !== 'question' && game.phase !== 'grid') return
     game.timeRemaining--
     if (game.timeRemaining <= 0) {
       game.timeRemaining = 0
@@ -286,6 +291,42 @@ function nextPaper() {
   endQuestion()
 }
 
+function onGridSolved({ index, correct, value, userAnswer }) {
+  if (game.status !== 'playing' || !game.grid) return
+
+  const cols = game.grid.cols
+  const row = Math.floor(index / cols) + 1
+  const col = (index % cols) + 1
+
+  game.total++
+  if (correct) {
+    game.correct++
+    game.streak++
+    burstConfetti()
+    flash(game.streak >= 5 ? 'INCROYABLE ! 🔥' : game.streak >= 3 ? 'Super série ! ⭐' : 'Bravo ! 👏')
+  } else {
+    game.streak = 0
+    flash(`Oups ! C'était ${value} 💪`, 2000)
+  }
+
+  game.history.push({
+    id: Date.now() + Math.random(),
+    paper: {
+      question: `Ligne ${row}, colonne ${col}`,
+      answer: value,
+      color: COLORS[rand(0, COLORS.length - 1)]
+    },
+    userAnswer,
+    wasCorrect: correct,
+    mode: 'input',
+    corrected: false
+  })
+
+  if (isGridComplete(game.grid)) {
+    later(() => finishGame('grid'), 1200)
+  }
+}
+
 function normalizeOnPause() {
   if (game.phase === 'drawing') {
     game.phase = 'question'
@@ -306,6 +347,16 @@ function exitToMenu() {
 }
 
 onMounted(() => {
+  if (isGrid.value) {
+    game.phase = 'grid'
+    if (isGridComplete(game.grid)) {
+      finishGame('grid')
+      return
+    }
+    startGameTimer()
+    return
+  }
+
   if (game.phase === 'drawing') {
     game.phase = game.currentPaper ? 'question' : 'box'
   }
@@ -341,11 +392,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="game-session">
+  <div class="game-session" :class="{ 'grid-session': isGrid }">
     <div class="header">
       <div class="header-top">
         <button class="menu-btn" @click="exitToMenu">☰ Menu</button>
-        <h1 class="title">Boîte à Calculs</h1>
+        <h1 v-if="!isGrid" class="title">Boîte à Calculs</h1>
         <span class="mode-chip">{{ modeTitle }}</span>
       </div>
       <div v-if="game.status === 'playing'" class="timer" :class="{ urgent: timerUrgent, paused: timerPaused }">
@@ -355,6 +406,7 @@ onBeforeUnmount(() => {
       <div class="stats">
         <span class="stat" title="Bonne réponse">✅ {{ game.correct }}</span>
         <span class="stat" title="Total">📝 {{ game.total }}</span>
+        <span v-if="isGrid" class="stat" title="Cases restantes">🔎 {{ gridHiddenLeft }}/{{ gridHiddenTotal }}</span>
         <span v-if="scorePercent > 0" class="stat score">{{ scorePercent }}%</span>
         <span v-if="emoji" class="streak-emoji">{{ emoji }} {{ game.streak }}</span>
       </div>
@@ -364,7 +416,13 @@ onBeforeUnmount(() => {
       {{ feedback }}
     </div>
 
-    <div class="game-area">
+    <GridBoard
+      v-if="isGrid"
+      :game="game"
+      @solved="onGridSolved"
+    />
+
+    <div v-else class="game-area">
       <div class="stage">
         <div class="stage-center">
           <GameBox
@@ -423,6 +481,18 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
 }
+
+.game-session.grid-session {
+  height: calc(100dvh - 1.6rem);
+}
+
+.grid-session .header { margin-bottom: 0.35rem; }
+.grid-session .header-top { margin-bottom: 0.2rem; }
+.grid-session .timer { font-size: 1.3rem; margin-bottom: 0.2rem; }
+.grid-session .timer-icon { font-size: 1.1rem; }
+.grid-session .stats { font-size: 0.95rem; gap: 0.5rem; flex-wrap: wrap; }
+.grid-session .stat { padding: 0.2rem 0.6rem; }
+.grid-session .streak-emoji { padding: 0.2rem 0.6rem; }
 
 .header { text-align: center; margin-bottom: 1rem; width: 100%; }
 

@@ -18,7 +18,7 @@ const emit = defineEmits(['new-game', 'back-to-menu', 'start-review'])
     <div class="results-card">
       <div class="results-header">
         <span class="results-icon">🏆</span>
-        <h2>{{ finishReason === 'empty' ? 'Toutes les cartes terminées !' : 'Temps écoulé !' }}</h2>
+        <h2>{{ finishReason === 'grid' ? 'Grille terminée !' : finishReason === 'empty' ? 'Toutes les cartes terminées !' : 'Temps écoulé !' }}</h2>
       </div>
       <div class="results-score">
         <span class="results-num">{{ correct }}</span>

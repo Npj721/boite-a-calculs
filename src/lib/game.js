@@ -36,6 +36,14 @@ export const GAME_MODES = [
   }
 ]
 
+export const GRID_MODE_META = {
+  id: 'grid',
+  label: 'Grille',
+  icon: '🔢',
+  sub: 'Nombres cachés',
+  className: 'grid'
+}
+
 export const MIX_MODE_META = {
   id: MIX_MODE,
   label: 'Mode mixte',
@@ -44,7 +52,8 @@ export const MIX_MODE_META = {
   className: 'mix'
 }
 
-export const MENU_MODES = [...GAME_MODES, MIX_MODE_META]
+// La grille est volontairement hors de GAME_MODES : elle ne participe pas au mode mixte.
+export const MENU_MODES = [...GAME_MODES, GRID_MODE_META, MIX_MODE_META]
 export const ALL_GAME_MODES = MENU_MODES.map(mode => mode.id)
 
 export function gameModeMeta(id) {
@@ -54,6 +63,9 @@ export function gameModeMeta(id) {
 export function gameModeLabel(game) {
   if (game.gameMode === 'complements') {
     return `Compléments à ${(game.complementTarget || 10).toLocaleString('fr-FR')}`
+  }
+  if (game.gameMode === 'grid' && game.grid) {
+    return `Grille ${game.grid.cols} × ${game.grid.rows}`
   }
   return gameModeMeta(game.gameMode).label
 }
@@ -168,6 +180,16 @@ export const DIFFICULTY_PRESETS = {
 
 export const DIFFICULTY_LEVELS = ['easy', 'medium', 'hard', 'custom']
 
+// Pour la grille, la difficulté correspond au pourcentage de cases masquées.
+export const GRID_DIFFICULTY_PERCENT = {
+  easy: 5,
+  medium: 10,
+  hard: 15
+}
+
+export const GRID_MAX_COLS = 100
+export const GRID_MAX_ROWS = 100
+
 export function defaultSettings() {
   return {
     gameMode: 'calculs',
@@ -179,7 +201,12 @@ export function defaultSettings() {
     opOptions: { '+': true, '-': true, '×': true, '÷': true },
     config: clone(DEFAULT_CONFIG),
     tableOps: { '×': true, '÷': true },
-    selectedTables: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 1, true]))
+    selectedTables: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 1, true])),
+    gridCols: 10,
+    gridRows: 10,
+    gridPercent: 10,
+    gridStartMin: 0,
+    gridStartMax: 100
   }
 }
 
@@ -188,19 +215,30 @@ export function normalizeSettings(raw) {
   if (!raw || typeof raw !== 'object') return base
 
   const gameMode = ALL_GAME_MODES.includes(raw.gameMode) ? raw.gameMode : 'calculs'
+  const isGrid = gameMode === 'grid'
+  let gridStartMin = clampInt(raw.gridStartMin, -99999, 99999, base.gridStartMin)
+  let gridStartMax = clampInt(raw.gridStartMax, -99999, 99999, base.gridStartMax)
+  if (gridStartMin > gridStartMax) {
+    ;[gridStartMin, gridStartMax] = [gridStartMax, gridStartMin]
+  }
 
   const settings = {
     ...base,
     ...raw,
     gameMode,
     complementTarget: normalizeComplementTarget(raw.complementTarget),
-    mode: raw.mode === 'input' ? 'input' : 'flip',
+    mode: isGrid ? 'input' : raw.mode === 'input' ? 'input' : 'flip',
     difficulty: DIFFICULTY_LEVELS.includes(raw.difficulty) ? raw.difficulty : 'custom',
     duration: clampInt(raw.duration, 10, 600, base.duration),
     maxTimePerCalc: clampInt(raw.maxTimePerCalc, 5, 120, base.maxTimePerCalc),
     opOptions: { ...base.opOptions, ...(raw.opOptions || {}) },
     tableOps: { ...base.tableOps, ...(raw.tableOps || {}) },
     selectedTables: { ...base.selectedTables, ...(raw.selectedTables || {}) },
+    gridCols: clampInt(raw.gridCols, 1, GRID_MAX_COLS, base.gridCols),
+    gridRows: clampInt(raw.gridRows, 1, GRID_MAX_ROWS, base.gridRows),
+    gridPercent: clampInt(raw.gridPercent, 1, 50, base.gridPercent),
+    gridStartMin,
+    gridStartMax,
     config: {}
   }
 
@@ -220,11 +258,22 @@ function hasTableSelection(settings) {
     Object.values(settings.selectedTables || {}).some(Boolean)
 }
 
+function isGridSettingsPlayable(settings) {
+  const cols = Number(settings.gridCols)
+  const rows = Number(settings.gridRows)
+  const percent = Number(settings.gridPercent)
+  return Number.isFinite(cols) && cols >= 1 && cols <= GRID_MAX_COLS &&
+    Number.isFinite(rows) && rows >= 1 && rows <= GRID_MAX_ROWS &&
+    cols * rows >= 2 &&
+    Number.isFinite(percent) && percent >= 1 && percent <= 50
+}
+
 export function isSettingsPlayable(settings) {
   if (!settings) return false
   const mode = MENU_MODES.find(item => item.id === settings.gameMode)
   if (!mode) return false
   if (mode.id === MIX_MODE) return GAME_MODES.some(item => item.playable(settings))
+  if (mode.id === 'grid') return isGridSettingsPlayable(settings)
   return mode.playable(settings)
 }
 
@@ -409,8 +458,57 @@ function generateTablePapers(settings, limit, used = new Set()) {
   }))
 }
 
+export function gridHiddenCount(cols, rows, percent) {
+  const total = Math.max(1, clampInt(cols, 1, GRID_MAX_COLS, 10) * clampInt(rows, 1, GRID_MAX_ROWS, 10))
+  const p = clampInt(percent, 1, 50, 10)
+  return Math.min(total, Math.max(1, Math.round(total * p / 100)))
+}
+
+function createGrid(settings) {
+  const cols = settings.gridCols
+  const rows = settings.gridRows
+  const total = cols * rows
+  const start = rand(settings.gridStartMin, settings.gridStartMax)
+
+  const cells = Array.from({ length: total }, (_, index) => ({
+    value: start + index,
+    hidden: false,
+    revealed: false,
+    correct: null,
+    userAnswer: null
+  }))
+
+  const hiddenCount = gridHiddenCount(cols, rows, settings.gridPercent)
+  const indexes = shuffle(Array.from({ length: total }, (_, index) => index))
+  for (let i = 0; i < hiddenCount; i++) {
+    cells[indexes[i]].hidden = true
+  }
+
+  return {
+    cols,
+    rows,
+    start,
+    percent: settings.gridPercent,
+    hiddenCount,
+    cells
+  }
+}
+
+export function isGridComplete(grid) {
+  if (!grid || !Array.isArray(grid.cells) || grid.cells.length === 0) return false
+  let hasHidden = false
+  for (const cell of grid.cells) {
+    if (!cell.hidden) continue
+    hasHidden = true
+    if (!cell.revealed) return false
+  }
+  return hasHidden
+}
+
 export function createGame(settings) {
   const normalized = normalizeSettings(settings)
+  const isGrid = normalized.gameMode === 'grid'
+
   return {
     id: `g-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     createdAt: Date.now(),
@@ -423,9 +521,10 @@ export function createGame(settings) {
     config: clone(normalized.config),
     tableOps: clone(normalized.tableOps),
     selectedTables: clone(normalized.selectedTables),
-    papers: generatePapers(normalized),
+    papers: isGrid ? [] : generatePapers(normalized),
+    grid: isGrid ? createGrid(normalized) : null,
     currentPaper: null,
-    phase: 'box',
+    phase: isGrid ? 'grid' : 'box',
     answerLocked: false,
     streak: 0,
     total: 0,
@@ -448,12 +547,41 @@ function uniquePapers(papers, allowDuplicates = false) {
   })
 }
 
+function normalizeGrid(raw) {
+  if (!raw || !Array.isArray(raw.cells) || raw.cells.length === 0) return null
+
+  const cols = clampInt(raw.cols, 1, GRID_MAX_COLS, 10)
+  const rows = clampInt(raw.rows, 1, GRID_MAX_ROWS, 10)
+  if (raw.cells.length !== cols * rows) return null
+
+  const cells = raw.cells.map(cell => ({
+    value: Number.isFinite(cell?.value) ? cell.value : 0,
+    hidden: Boolean(cell?.hidden),
+    revealed: Boolean(cell?.revealed),
+    correct: typeof cell?.correct === 'boolean' ? cell.correct : null,
+    userAnswer: Number.isFinite(cell?.userAnswer) ? cell.userAnswer : null
+  }))
+
+  if (!cells.some(cell => cell.hidden)) return null
+
+  return {
+    cols,
+    rows,
+    start: Number.isFinite(raw.start) ? raw.start : cells[0].value,
+    percent: clampInt(raw.percent, 1, 50, 10),
+    hiddenCount: cells.filter(cell => cell.hidden).length,
+    cells
+  }
+}
+
 export function normalizeGame(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.papers)) return null
 
   const duration = clampInt(raw.duration, 10, 600, 120)
   const maxTimePerCalc = clampInt(raw.maxTimePerCalc, 5, 120, 30)
   const gameMode = ALL_GAME_MODES.includes(raw.gameMode) ? raw.gameMode : 'calculs'
+  const grid = gameMode === 'grid' ? normalizeGrid(raw.grid) : null
+  if (gameMode === 'grid' && !grid) return null
 
   return {
     ...raw,
@@ -461,10 +589,12 @@ export function normalizeGame(raw) {
     createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
     gameMode,
     complementTarget: normalizeComplementTarget(raw.complementTarget),
-    mode: raw.mode === 'input' ? 'input' : 'flip',
+    mode: gameMode === 'grid' ? 'input' : raw.mode === 'input' ? 'input' : 'flip',
     duration,
     maxTimePerCalc,
     papers: uniquePapers(raw.papers, gameMode === 'complements' || gameMode === MIX_MODE),
+    grid,
+    phase: gameMode === 'grid' ? 'grid' : raw.phase,
     history: Array.isArray(raw.history) ? raw.history : [],
     answerLocked: Boolean(raw.answerLocked),
     streak: Number.isFinite(raw.streak) ? raw.streak : 0,
