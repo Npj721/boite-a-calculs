@@ -18,6 +18,7 @@ import {
   defaultSettings,
   DIFFICULTY_PRESETS,
   GRID_DIFFICULTY_PERCENT,
+  GRID_DIFFICULTY_TIME,
   isSettingsPlayable,
   normalizeGame,
   normalizeSettings,
@@ -137,7 +138,10 @@ function openNewGame(mode) {
 function updateGameMode(mode) {
   draft.value.gameMode = mode
   if (mode === 'grid' && GRID_DIFFICULTY_PERCENT[draft.value.difficulty]) {
-    draft.value.gridPercent = GRID_DIFFICULTY_PERCENT[draft.value.difficulty]
+    const level = draft.value.difficulty
+    draft.value.gridPercent = GRID_DIFFICULTY_PERCENT[level]
+    draft.value.gridStartTime = GRID_DIFFICULTY_TIME[level].start
+    draft.value.gridBonusTime = GRID_DIFFICULTY_TIME[level].bonus
   }
 }
 
@@ -153,6 +157,8 @@ function applyDifficulty(level) {
   draft.value.difficulty = level
   if (GRID_DIFFICULTY_PERCENT[level]) {
     draft.value.gridPercent = GRID_DIFFICULTY_PERCENT[level]
+    draft.value.gridStartTime = GRID_DIFFICULTY_TIME[level].start
+    draft.value.gridBonusTime = GRID_DIFFICULTY_TIME[level].bonus
   }
   const preset = DIFFICULTY_PRESETS[level]
   if (!preset) return
@@ -382,8 +388,9 @@ function cancelReview() {
       :grid-cols="draft.gridCols"
       :grid-rows="draft.gridRows"
       :grid-percent="draft.gridPercent"
-      :grid-start-min="draft.gridStartMin"
-      :grid-start-max="draft.gridStartMax"
+      :grid-start="draft.gridStart"
+      :grid-start-time="draft.gridStartTime"
+      :grid-bonus-time="draft.gridBonusTime"
       :invalid="draftInvalid"
       @toggle-settings="showSettings = false"
       @update:game-mode="updateGameMode"
@@ -399,8 +406,9 @@ function cancelReview() {
       @update:grid-cols="draft.gridCols = $event"
       @update:grid-rows="draft.gridRows = $event"
       @update:grid-percent="draft.gridPercent = $event"
-      @update:grid-start-min="draft.gridStartMin = $event"
-      @update:grid-start-max="draft.gridStartMax = $event"
+      @update:grid-start="draft.gridStart = $event"
+      @update:grid-start-time="draft.gridStartTime = $event"
+      @update:grid-bonus-time="draft.gridBonusTime = $event"
       @reset-config="resetDraft"
       @start-game="startNewGame"
     />

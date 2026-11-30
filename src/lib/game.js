@@ -187,6 +187,13 @@ export const GRID_DIFFICULTY_PERCENT = {
   hard: 15
 }
 
+// Temps de départ et bonus accordé par case trouvée, selon la difficulté.
+export const GRID_DIFFICULTY_TIME = {
+  easy: { start: 120, bonus: 20 },
+  medium: { start: 90, bonus: 12 },
+  hard: { start: 60, bonus: 8 }
+}
+
 export const GRID_MAX_COLS = 100
 export const GRID_MAX_ROWS = 100
 
@@ -205,8 +212,9 @@ export function defaultSettings() {
     gridCols: 10,
     gridRows: 10,
     gridPercent: 10,
-    gridStartMin: 0,
-    gridStartMax: 100
+    gridStart: 0,
+    gridStartTime: 90,
+    gridBonusTime: 12
   }
 }
 
@@ -216,11 +224,8 @@ export function normalizeSettings(raw) {
 
   const gameMode = ALL_GAME_MODES.includes(raw.gameMode) ? raw.gameMode : 'calculs'
   const isGrid = gameMode === 'grid'
-  let gridStartMin = clampInt(raw.gridStartMin, -99999, 99999, base.gridStartMin)
-  let gridStartMax = clampInt(raw.gridStartMax, -99999, 99999, base.gridStartMax)
-  if (gridStartMin > gridStartMax) {
-    ;[gridStartMin, gridStartMax] = [gridStartMax, gridStartMin]
-  }
+  // Migration depuis l'ancienne plage de départ (min/max) : seule la borne basse compte désormais.
+  const gridStart = clampInt(raw.gridStart ?? raw.gridStartMin, -99999, 99999, base.gridStart)
 
   const settings = {
     ...base,
@@ -237,8 +242,9 @@ export function normalizeSettings(raw) {
     gridCols: clampInt(raw.gridCols, 1, GRID_MAX_COLS, base.gridCols),
     gridRows: clampInt(raw.gridRows, 1, GRID_MAX_ROWS, base.gridRows),
     gridPercent: clampInt(raw.gridPercent, 1, 50, base.gridPercent),
-    gridStartMin,
-    gridStartMax,
+    gridStart,
+    gridStartTime: clampInt(raw.gridStartTime, 10, 3600, base.gridStartTime),
+    gridBonusTime: clampInt(raw.gridBonusTime, 0, 120, base.gridBonusTime),
     config: {}
   }
 
@@ -262,10 +268,16 @@ function isGridSettingsPlayable(settings) {
   const cols = Number(settings.gridCols)
   const rows = Number(settings.gridRows)
   const percent = Number(settings.gridPercent)
+  const start = Number(settings.gridStart)
+  const startTime = Number(settings.gridStartTime)
+  const bonus = Number(settings.gridBonusTime)
   return Number.isFinite(cols) && cols >= 1 && cols <= GRID_MAX_COLS &&
     Number.isFinite(rows) && rows >= 1 && rows <= GRID_MAX_ROWS &&
     cols * rows >= 2 &&
-    Number.isFinite(percent) && percent >= 1 && percent <= 50
+    Number.isFinite(percent) && percent >= 1 && percent <= 50 &&
+    Number.isFinite(start) &&
+    Number.isFinite(startTime) && startTime >= 10 && startTime <= 3600 &&
+    Number.isFinite(bonus) && bonus >= 0 && bonus <= 120
 }
 
 export function isSettingsPlayable(settings) {
@@ -468,7 +480,7 @@ function createGrid(settings) {
   const cols = settings.gridCols
   const rows = settings.gridRows
   const total = cols * rows
-  const start = rand(settings.gridStartMin, settings.gridStartMax)
+  const start = settings.gridStart
 
   const cells = Array.from({ length: total }, (_, index) => ({
     value: start + index,
@@ -508,6 +520,7 @@ export function isGridComplete(grid) {
 export function createGame(settings) {
   const normalized = normalizeSettings(settings)
   const isGrid = normalized.gameMode === 'grid'
+  const startTime = isGrid ? normalized.gridStartTime : normalized.duration
 
   return {
     id: `g-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -515,7 +528,7 @@ export function createGame(settings) {
     gameMode: normalized.gameMode,
     complementTarget: normalized.complementTarget,
     mode: normalized.mode,
-    duration: normalized.duration,
+    duration: startTime,
     maxTimePerCalc: normalized.maxTimePerCalc,
     opOptions: clone(normalized.opOptions),
     config: clone(normalized.config),
@@ -523,6 +536,7 @@ export function createGame(settings) {
     selectedTables: clone(normalized.selectedTables),
     papers: isGrid ? [] : generatePapers(normalized),
     grid: isGrid ? createGrid(normalized) : null,
+    gridBonusTime: isGrid ? normalized.gridBonusTime : 0,
     currentPaper: null,
     phase: isGrid ? 'grid' : 'box',
     answerLocked: false,
@@ -530,7 +544,7 @@ export function createGame(settings) {
     total: 0,
     correct: 0,
     history: [],
-    timeRemaining: normalized.duration,
+    timeRemaining: startTime,
     calcTimeLeft: normalized.maxTimePerCalc,
     status: 'playing',
     finishReason: null
@@ -577,11 +591,13 @@ function normalizeGrid(raw) {
 export function normalizeGame(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.papers)) return null
 
-  const duration = clampInt(raw.duration, 10, 600, 120)
-  const maxTimePerCalc = clampInt(raw.maxTimePerCalc, 5, 120, 30)
   const gameMode = ALL_GAME_MODES.includes(raw.gameMode) ? raw.gameMode : 'calculs'
-  const grid = gameMode === 'grid' ? normalizeGrid(raw.grid) : null
-  if (gameMode === 'grid' && !grid) return null
+  const isGrid = gameMode === 'grid'
+  const duration = clampInt(raw.duration, 10, isGrid ? 3600 : 600, isGrid ? 90 : 120)
+  const maxTimePerCalc = clampInt(raw.maxTimePerCalc, 5, 120, 30)
+  const gridBonusTime = isGrid ? clampInt(raw.gridBonusTime, 0, 120, 12) : 0
+  const grid = isGrid ? normalizeGrid(raw.grid) : null
+  if (isGrid && !grid) return null
 
   return {
     ...raw,
@@ -594,7 +610,8 @@ export function normalizeGame(raw) {
     maxTimePerCalc,
     papers: uniquePapers(raw.papers, gameMode === 'complements' || gameMode === MIX_MODE),
     grid,
-    phase: gameMode === 'grid' ? 'grid' : raw.phase,
+    gridBonusTime,
+    phase: isGrid ? 'grid' : raw.phase,
     history: Array.isArray(raw.history) ? raw.history : [],
     answerLocked: Boolean(raw.answerLocked),
     streak: Number.isFinite(raw.streak) ? raw.streak : 0,

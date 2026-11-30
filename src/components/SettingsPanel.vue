@@ -4,6 +4,7 @@ import {
   COMPLEMENT_TARGETS,
   DIFFICULTY_PRESETS,
   GRID_DIFFICULTY_PERCENT,
+  GRID_DIFFICULTY_TIME,
   GRID_MAX_COLS,
   GRID_MAX_ROWS,
   MENU_MODES
@@ -23,8 +24,9 @@ const props = defineProps({
   gridCols: { type: Number, default: 10 },
   gridRows: { type: Number, default: 10 },
   gridPercent: { type: Number, default: 10 },
-  gridStartMin: { type: Number, default: 0 },
-  gridStartMax: { type: Number, default: 100 },
+  gridStart: { type: Number, default: 0 },
+  gridStartTime: { type: Number, default: 90 },
+  gridBonusTime: { type: Number, default: 12 },
   invalid: Boolean,
 })
 
@@ -43,8 +45,9 @@ const emit = defineEmits([
   'update:gridCols',
   'update:gridRows',
   'update:gridPercent',
-  'update:gridStartMin',
-  'update:gridStartMax',
+  'update:gridStart',
+  'update:gridStartTime',
+  'update:gridBonusTime',
   'reset-config',
   'start-game'
 ])
@@ -68,10 +71,12 @@ const gridDifficultyOptions = [
   ...Object.entries(GRID_DIFFICULTY_PERCENT).map(([key, percent]) => ({
     key,
     percent,
+    start: GRID_DIFFICULTY_TIME[key].start,
+    bonus: GRID_DIFFICULTY_TIME[key].bonus,
     label: DIFFICULTY_PRESETS[key].label,
     icon: DIFFICULTY_PRESETS[key].icon
   })),
-  { key: 'custom', percent: null, label: 'Custom', icon: '🛠️' }
+  { key: 'custom', percent: null, start: null, bonus: null, label: 'Custom', icon: '🛠️' }
 ]
 
 const gridSizePresets = [
@@ -81,13 +86,15 @@ const gridSizePresets = [
   { label: '50 × 35', cols: 50, rows: 35 }
 ]
 
-const gridStartPresets = [
-  { label: '0 – 100', min: 0, max: 100 },
-  { label: '0 – 1 000', min: 0, max: 1000 },
-  { label: '0 – 10 000', min: 0, max: 10000 }
-]
+const gridStartPresets = [0, 100, 1000]
 
 const gridCellTotal = computed(() => Math.max(0, Number(props.gridCols) * Number(props.gridRows)))
+
+const gridLastValue = computed(() => {
+  const start = Number(props.gridStart)
+  if (!Number.isFinite(start) || gridCellTotal.value === 0) return null
+  return start + gridCellTotal.value - 1
+})
 
 const gridHiddenPreview = computed(() => {
   const total = Math.max(1, gridCellTotal.value)
@@ -104,21 +111,28 @@ function isGridSize(preset) {
   return props.gridCols === preset.cols && props.gridRows === preset.rows
 }
 
-function applyGridStart(preset) {
-  emit('update:gridStartMin', preset.min)
-  emit('update:gridStartMax', preset.max)
+function applyGridStart(value) {
+  emit('update:gridStart', value)
 }
 
-function isGridStart(preset) {
-  return props.gridStartMin === preset.min && props.gridStartMax === preset.max
+function isGridStart(value) {
+  return props.gridStart === value
+}
+
+function emitGridNumber(field, value, fallback = null) {
+  if (value === '') return
+  const n = Number(value)
+  if (!Number.isFinite(n)) return
+  emit(`update:${field}`, n)
+  if (fallback !== null) emit('apply-difficulty', fallback)
 }
 
 function updateGridPercent(value) {
-  if (value === '') return
-  const percent = Number(value)
-  if (!Number.isFinite(percent)) return
-  emit('update:gridPercent', percent)
-  emit('apply-difficulty', 'custom')
+  emitGridNumber('gridPercent', value, 'custom')
+}
+
+function updateGridTime(field, value) {
+  emitGridNumber(field, value, 'custom')
 }
 
 function u(op, key, val) {
@@ -187,32 +201,29 @@ function u(op, key, val) {
 
         <div class="setting-group">
           <div class="setting-title">Valeur de départ</div>
-          <p class="digits-hint">Un premier nombre est tiré au hasard dans la plage, puis chaque case augmente de 1.</p>
+          <div class="range-row">
+            <label>Début</label>
+            <input
+              class="range-input range-full"
+              type="number"
+              :value="gridStart"
+              @input="emitGridNumber('gridStart', $event.target.value)"
+            >
+            <span class="range-sep">→</span>
+            <span class="range-label">
+              dernière case : <strong>{{ gridLastValue ?? '—' }}</strong>
+            </span>
+          </div>
           <div class="grid-presets grid-presets-3">
             <button
               v-for="preset in gridStartPresets"
-              :key="preset.label"
+              :key="preset"
               class="grid-preset-btn"
               :class="{ active: isGridStart(preset) }"
               @click="applyGridStart(preset)"
-            >{{ preset.label }}</button>
+            >{{ preset }}</button>
           </div>
-          <div class="range-row">
-            <label>De</label>
-            <input
-              class="range-input range-full"
-              type="number"
-              :value="gridStartMin"
-              @input="emit('update:gridStartMin', +$event.target.value)"
-            >
-            <span class="range-sep">à</span>
-            <input
-              class="range-input range-full"
-              type="number"
-              :value="gridStartMax"
-              @input="emit('update:gridStartMax', +$event.target.value)"
-            >
-          </div>
+          <p class="digits-hint">Chaque case augmente de 1, jusqu’au bout de la grille (aucune limite haute à choisir).</p>
         </div>
 
         <div class="setting-group">
@@ -228,6 +239,9 @@ function u(op, key, val) {
               <span class="difficulty-icon">{{ option.icon }}</span>
               <span>{{ option.label }}</span>
               <span class="difficulty-percent">{{ option.percent ? option.percent + ' %' : 'libre' }}</span>
+              <span class="difficulty-time">
+                {{ option.start != null ? option.start + ' s · +' + option.bonus + ' s/case' : 'temps au choix' }}
+              </span>
             </button>
           </div>
           <div class="range-row">
@@ -241,6 +255,36 @@ function u(op, key, val) {
               @input="updateGridPercent($event.target.value)"
             >
             <span class="range-label">≈ {{ gridHiddenPreview }} case{{ gridHiddenPreview > 1 ? 's' : '' }} à trouver</span>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-title">Temps</div>
+          <p class="digits-hint">Chaque bonne réponse ajoute du temps : indispensable pour finir les grandes grilles.</p>
+          <div class="range-row">
+            <label>Départ</label>
+            <input
+              class="range-input range-full"
+              type="number"
+              min="10"
+              max="3600"
+              step="10"
+              :value="gridStartTime"
+              @input="updateGridTime('gridStartTime', $event.target.value)"
+            >
+            <span class="range-label">secondes</span>
+          </div>
+          <div class="range-row">
+            <label>Bonus</label>
+            <input
+              class="range-input range-full"
+              type="number"
+              min="0"
+              max="120"
+              :value="gridBonusTime"
+              @input="updateGridTime('gridBonusTime', $event.target.value)"
+            >
+            <span class="range-label">secondes par case trouvée</span>
           </div>
         </div>
       </template>
@@ -278,7 +322,7 @@ function u(op, key, val) {
         <p v-if="presetHint" class="difficulty-hint">{{ presetHint }}</p>
       </div>
 
-      <div class="setting-group">
+      <div v-if="gameMode !== 'grid'" class="setting-group">
         <div class="setting-title">Durée de la partie</div>
         <div class="duration-row">
           <button
@@ -832,7 +876,16 @@ select.range-input {
   color: #999;
 }
 
+.difficulty-time {
+  width: 100%;
+  font-size: 0.62rem;
+  font-weight: bold;
+  color: #bbb;
+  white-space: nowrap;
+}
+
 .difficulty-btn.active .difficulty-percent { color: #5B86E5; }
+.difficulty-btn.active .difficulty-time { color: #7a8dc4; }
 
 .target-grid {
   display: grid;

@@ -302,8 +302,11 @@ function onGridSolved({ index, correct, value, userAnswer }) {
   if (correct) {
     game.correct++
     game.streak++
+    const bonus = game.gridBonusTime || 0
+    if (bonus > 0) game.timeRemaining += bonus
     burstConfetti()
-    flash(game.streak >= 5 ? 'INCROYABLE ! 🔥' : game.streak >= 3 ? 'Super série ! ⭐' : 'Bravo ! 👏')
+    const cheer = game.streak >= 5 ? 'INCROYABLE ! 🔥' : game.streak >= 3 ? 'Super série ! ⭐' : 'Bravo ! 👏'
+    flash(bonus > 0 ? `${cheer} +${bonus} s` : cheer)
   } else {
     game.streak = 0
     flash(`Oups ! C'était ${value} 💪`, 2000)
@@ -323,6 +326,7 @@ function onGridSolved({ index, correct, value, userAnswer }) {
   })
 
   if (isGridComplete(game.grid)) {
+    stopGameTimer()
     later(() => finishGame('grid'), 1200)
   }
 }
@@ -407,6 +411,7 @@ onBeforeUnmount(() => {
         <span class="stat" title="Bonne réponse">✅ {{ game.correct }}</span>
         <span class="stat" title="Total">📝 {{ game.total }}</span>
         <span v-if="isGrid" class="stat" title="Cases restantes">🔎 {{ gridHiddenLeft }}/{{ gridHiddenTotal }}</span>
+        <span v-if="isGrid && game.gridBonusTime > 0" class="stat bonus" title="Temps gagné par case trouvée">⚡ +{{ game.gridBonusTime }} s/case</span>
         <span v-if="scorePercent > 0" class="stat score">{{ scorePercent }}%</span>
         <span v-if="emoji" class="streak-emoji">{{ emoji }} {{ game.streak }}</span>
       </div>
@@ -557,6 +562,11 @@ onBeforeUnmount(() => {
 .stat.score {
   background: linear-gradient(135deg, #4ECDC4, #44B09E);
   color: white;
+}
+
+.stat.bonus {
+  background: linear-gradient(135deg, #FFE66D, #FFB347);
+  color: #7a5200;
 }
 
 .streak-emoji {
