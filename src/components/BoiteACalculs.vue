@@ -29,6 +29,7 @@ import {
 const GAMES_KEY = 'boiteacalculs-games-v2'
 const SCORES_KEY = 'boiteacalculs-scores'
 const SETTINGS_KEY = 'boiteacalculs-settings-v2'
+const MODES_KEY = 'boiteacalculs-modes-v2'
 
 const GAME_BACKGROUNDS = [background3, background4, background5, background6]
 
@@ -39,6 +40,7 @@ function randomGameBackground() {
 const games = ref(loadGames())
 const scores = ref(loadScores())
 const draft = ref(loadDraft())
+let modePreferences = loadModePreferences()
 const showSettings = ref(false)
 const view = ref('menu')
 const activeGameId = ref(null)
@@ -114,6 +116,40 @@ function saveDraft() {
   } catch {}
 }
 
+function loadModePreferences() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MODES_KEY) || '{}')
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+    return Object.fromEntries(
+      Object.entries(raw).filter(([gameMode, mode]) => (
+        ALL_GAME_MODES.includes(gameMode) && (mode === 'flip' || mode === 'input')
+      ))
+    )
+  } catch {
+    return {}
+  }
+}
+
+function saveModePreferences() {
+  try {
+    localStorage.setItem(MODES_KEY, JSON.stringify(modePreferences))
+  } catch {}
+}
+
+// La grille impose la saisie ; les autres modes retombent sur « retourner » par défaut.
+function modeForGame(gameMode) {
+  if (gameMode === 'grid') return 'input'
+  return modePreferences[gameMode] === 'input' ? 'input' : 'flip'
+}
+
+function rememberMode(gameMode, mode) {
+  if (gameMode === 'grid') return
+  const value = mode === 'input' ? 'input' : 'flip'
+  if (modePreferences[gameMode] === value) return
+  modePreferences = { ...modePreferences, [gameMode]: value }
+  saveModePreferences()
+}
+
 watch(games, () => {
   try {
     localStorage.setItem(GAMES_KEY, JSON.stringify(games.value))
@@ -129,6 +165,7 @@ watch(scores, () => {
 function openNewGame(mode) {
   const saved = loadDraft()
   if (ALL_GAME_MODES.includes(mode)) saved.gameMode = mode
+  saved.mode = modeForGame(saved.gameMode)
   draft.value = saved
   if (mode === 'grid') updateGameMode('grid')
   reviewTarget.value = null
@@ -137,13 +174,21 @@ function openNewGame(mode) {
 }
 
 function updateGameMode(mode) {
+  rememberMode(draft.value.gameMode, draft.value.mode)
   draft.value.gameMode = mode
+  draft.value.mode = modeForGame(mode)
   if (mode === 'grid' && GRID_DIFFICULTY_PERCENT[draft.value.difficulty]) {
     const level = draft.value.difficulty
     draft.value.gridPercent = GRID_DIFFICULTY_PERCENT[level]
     draft.value.gridStartTime = GRID_DIFFICULTY_TIME[level].start
     draft.value.gridBonusTime = GRID_DIFFICULTY_TIME[level].bonus
   }
+}
+
+function updateMode(mode) {
+  const value = mode === 'input' ? 'input' : 'flip'
+  draft.value.mode = value
+  rememberMode(draft.value.gameMode, value)
 }
 
 function toggleDraftOp(op) {
@@ -177,6 +222,7 @@ function resetDraft() {
 
 function startNewGame() {
   if (draftInvalid.value) return
+  rememberMode(draft.value.gameMode, draft.value.mode)
   const game = createGame(draft.value)
   game.background = randomGameBackground()
   games.value.push(game)
@@ -400,7 +446,7 @@ function cancelReview() {
       @toggle-settings="showSettings = false"
       @update:game-mode="updateGameMode"
       @update:complement-target="updateComplementTarget"
-      @update:mode="draft.mode = $event"
+      @update:mode="updateMode"
       @apply-difficulty="applyDifficulty"
       @update:duration="draft.duration = $event"
       @update:local-max-time="draft.maxTimePerCalc = $event"
