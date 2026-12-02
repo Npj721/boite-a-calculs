@@ -68,9 +68,39 @@ export const GRID_MINUS_MODE_META = {
   className: 'grid-minus'
 }
 
+export const GRID_MULTIPLY_MODE_META = {
+  id: 'grid-multiply',
+  label: 'Grille (×)',
+  icon: '✖️',
+  sub: 'Chaque case × le pas',
+  className: 'grid-multiply'
+}
+
+export const GRID_DIVIDE_MODE_META = {
+  id: 'grid-divide',
+  label: 'Grille (÷)',
+  icon: '➗',
+  sub: 'Chaque case ÷ le pas',
+  className: 'grid-divide'
+}
+
 // Toutes les grilles partagent les mêmes réglages, seul le sens de progression change.
 export function isGridGameMode(gameMode) {
-  return gameMode === 'grid' || gameMode === 'grid-minus'
+  return gameMode === 'grid' || gameMode === 'grid-minus' ||
+    gameMode === 'grid-multiply' || gameMode === 'grid-divide'
+}
+
+// Opérateur appliqué entre deux cases d'une grille.
+export function gridOperationForGameMode(gameMode) {
+  if (gameMode === 'grid-minus') return '-'
+  if (gameMode === 'grid-multiply') return '×'
+  if (gameMode === 'grid-divide') return '÷'
+  return '+'
+}
+
+// Les grilles qui se construisent à partir de la dernière case (opérateurs inverses).
+export function gridUsesEndValue(gameMode) {
+  return gameMode === 'grid-minus' || gameMode === 'grid-divide'
 }
 
 export const MIX_MODE_META = {
@@ -82,7 +112,14 @@ export const MIX_MODE_META = {
 }
 
 // La grille est volontairement hors de GAME_MODES : elle ne participe pas au mode mixte.
-export const MENU_MODES = [...GAME_MODES, GRID_MODE_META, GRID_MINUS_MODE_META, MIX_MODE_META]
+export const MENU_MODES = [
+  ...GAME_MODES,
+  GRID_MODE_META,
+  GRID_MINUS_MODE_META,
+  GRID_MULTIPLY_MODE_META,
+  GRID_DIVIDE_MODE_META,
+  MIX_MODE_META
+]
 export const ALL_GAME_MODES = MENU_MODES.map(mode => mode.id)
 
 // Regroupement du menu principal : les jeux de calculs d'un côté, les grilles de l'autre.
@@ -101,7 +138,7 @@ export const MENU_CATEGORIES = [
     icon: '🔢',
     sub: 'Nombres cachés',
     className: 'grid',
-    modeIds: ['grid', 'grid-minus']
+    modeIds: ['grid', 'grid-minus', 'grid-multiply', 'grid-divide']
   }
 ]
 
@@ -115,8 +152,8 @@ export function gameModeLabel(game) {
   }
   if (isGridGameMode(game.gameMode) && game.grid) {
     const step = game.grid.step || 1
-    const operation = game.grid.operation === '-' ? '−' : '+'
-    const detail = step > 1 || operation === '−' ? ` · ${operation}${formatNumber(step)}` : ''
+    const operation = game.grid.operation === '-' ? '−' : (game.grid.operation || '+')
+    const detail = step > 1 || operation !== '+' ? ` · ${operation}${formatNumber(step)}` : ''
     return `Grille ${game.grid.cols} × ${game.grid.rows}${detail}`
   }
   return gameModeMeta(game.gameMode).label
@@ -323,6 +360,18 @@ function hasTableSelection(settings) {
     Object.values(settings.selectedTables || {}).some(Boolean)
 }
 
+// Calcule base × pas^exposant en s'arrêtant dès que le résultat n'est plus un entier sûr.
+function safeGridProduct(base, step, exponent) {
+  if (!Number.isSafeInteger(base) || !Number.isSafeInteger(step)) return null
+  if (base === 0 || step === 1) return base
+  let value = base
+  for (let i = 0; i < exponent; i++) {
+    value *= step
+    if (!Number.isSafeInteger(value)) return null
+  }
+  return value
+}
+
 function isGridSettingsPlayable(settings) {
   const cols = Number(settings.gridCols)
   const rows = Number(settings.gridRows)
@@ -332,6 +381,11 @@ function isGridSettingsPlayable(settings) {
   const step = Number(settings.gridStep)
   const startTime = Number(settings.gridStartTime)
   const bonus = Number(settings.gridBonusTime)
+  const operation = gridOperationForGameMode(settings.gameMode)
+  const multiplicative = operation === '×' || operation === '÷'
+  const base = operation === '÷' ? end : start
+  const safeSequence = !multiplicative ||
+    (Number.isFinite(base) && safeGridProduct(base, step, cols * rows - 1) !== null)
   return Number.isFinite(cols) && cols >= 1 && cols <= GRID_MAX_COLS &&
     Number.isFinite(rows) && rows >= 1 && rows <= GRID_MAX_ROWS &&
     cols * rows >= 2 &&
@@ -339,6 +393,7 @@ function isGridSettingsPlayable(settings) {
     Number.isFinite(start) &&
     Number.isFinite(end) && end >= 0 &&
     Number.isFinite(step) && step >= 1 && step <= GRID_MAX_STEP &&
+    safeSequence &&
     Number.isFinite(startTime) && startTime >= 10 && startTime <= 3600 &&
     Number.isFinite(bonus) && bonus >= 0 && bonus <= 120
 }
@@ -544,16 +599,37 @@ function createGrid(settings) {
   const rows = settings.gridRows
   const total = cols * rows
   const step = settings.gridStep
-  const operation = settings.gameMode === 'grid-minus' ? '-' : '+'
-  const start = operation === '-'
-    ? settings.gridEnd + (total - 1) * step
-    : settings.gridStart
-  const end = operation === '-'
-    ? settings.gridEnd
-    : settings.gridStart + (total - 1) * step
+  const operation = gridOperationForGameMode(settings.gameMode)
+  const values = new Array(total)
 
-  const cells = Array.from({ length: total }, (_, index) => ({
-    value: operation === '-' ? start - index * step : start + index * step,
+  if (operation === '×') {
+    let value = settings.gridStart
+    for (let index = 0; index < total; index++) {
+      values[index] = value
+      value *= step
+    }
+  } else if (operation === '÷') {
+    // On remonte depuis la dernière case en multipliant : chaque division reste entière.
+    let value = settings.gridEnd
+    for (let index = total - 1; index >= 0; index--) {
+      values[index] = value
+      value *= step
+    }
+  } else if (operation === '-') {
+    const start = settings.gridEnd + (total - 1) * step
+    for (let index = 0; index < total; index++) {
+      values[index] = start - index * step
+    }
+  } else {
+    for (let index = 0; index < total; index++) {
+      values[index] = settings.gridStart + index * step
+    }
+  }
+
+  const start = values[0]
+  const end = values[total - 1]
+  const cells = values.map(value => ({
+    value,
     hidden: false,
     revealed: false,
     correct: null,
@@ -651,12 +727,14 @@ function normalizeGrid(raw) {
 
   if (!cells.some(cell => cell.hidden)) return null
 
+  const operation = ['+', '-', '×', '÷'].includes(raw.operation) ? raw.operation : '+'
+
   return {
     cols,
     rows,
     start: Number.isFinite(raw.start) ? raw.start : cells[0].value,
     end: Number.isFinite(raw.end) ? raw.end : cells[cells.length - 1].value,
-    operation: raw.operation === '-' ? '-' : '+',
+    operation,
     step: clampInt(raw.step, 1, GRID_MAX_STEP, 1),
     percent: clampInt(raw.percent, 1, 50, 10),
     hiddenCount: cells.filter(cell => cell.hidden).length,

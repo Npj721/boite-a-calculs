@@ -23,7 +23,11 @@ let resizeObserver = null
 const grid = computed(() => props.game.grid)
 const cells = computed(() => grid.value?.cells || [])
 const step = computed(() => grid.value?.step || 1)
-const operation = computed(() => grid.value?.operation === '-' ? '−' : '+')
+const operation = computed(() => {
+  const value = grid.value?.operation
+  if (value === '-') return '−'
+  return value || '+'
+})
 
 const hiddenTotal = computed(() => cells.value.filter(cell => cell.hidden).length)
 const hiddenLeft = computed(() => cells.value.filter(cell => cell.hidden && !cell.revealed).length)

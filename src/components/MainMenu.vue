@@ -318,6 +318,8 @@ async function confirmDelete(game) {
 .mode-choice.complements { background: linear-gradient(135deg, #FFB347, #f39c12); }
 .mode-choice.grid { background: linear-gradient(135deg, #7F7FD5, #5B86E5); }
 .mode-choice.grid-minus { background: linear-gradient(135deg, #f093fb, #f5576c); }
+.mode-choice.grid-multiply { background: linear-gradient(135deg, #43e97b, #38b2ac); }
+.mode-choice.grid-divide { background: linear-gradient(135deg, #f6d365, #fda085); }
 
 .mode-choice:hover {
   transform: translateY(-3px);

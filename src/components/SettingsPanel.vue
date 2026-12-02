@@ -9,6 +9,8 @@ import {
   GRID_MAX_COLS,
   GRID_MAX_ROWS,
   GRID_MAX_STEP,
+  gridOperationForGameMode,
+  gridUsesEndValue,
   isGridGameMode,
   MENU_MODES
 } from '@/lib/game'
@@ -93,28 +95,70 @@ const gridSizePresets = [
   { label: '50 × 35', cols: 50, rows: 35 }
 ]
 
-const gridStartPresets = [0, 100, 1000]
-const gridEndPresets = [0, 99, 999]
-const gridStepPresets = [1, 2, 5, 10]
-
 const isGridSettings = computed(() => isGridGameMode(props.gameMode))
-const isGridMinus = computed(() => props.gameMode === 'grid-minus')
+const gridOperation = computed(() => gridOperationForGameMode(props.gameMode))
+const gridUsesEnd = computed(() => gridUsesEndValue(props.gameMode))
+const gridMultiplicative = computed(() => gridOperation.value === '×' || gridOperation.value === '÷')
+const gridStartPresets = computed(() => gridOperation.value === '×' ? [1, 2, 3, 5] : [0, 100, 1000])
+const gridEndPresets = computed(() => gridOperation.value === '÷' ? [0, 1, 2, 5] : [0, 99, 999])
+const gridStepPresets = computed(() => gridMultiplicative.value ? [2, 3, 5, 10] : [1, 2, 5, 10])
+const gridStepSymbol = computed(() => gridOperation.value === '-' ? '−' : gridOperation.value)
+const gridStepTitle = computed(() => ({
+  '+': 'Mode addition',
+  '-': 'Mode soustraction',
+  '×': 'Mode multiplication',
+  '÷': 'Mode division'
+}[gridOperation.value] || 'Pas'))
+const gridStepHint = computed(() => ({
+  '+': 'Chaque case vaut la précédente + le pas choisi (ex. +2, +7).',
+  '-': 'Chaque case vaut la précédente − le pas choisi (ex. −2, −7).',
+  '×': 'Chaque case vaut la précédente × le pas choisi (ex. ×2, ×3).',
+  '÷': 'Chaque case vaut la précédente ÷ le pas choisi (ex. ÷2, ÷3). Les divisions restent entières.'
+}[gridOperation.value] || ''))
+const gridForwardHint = computed(() => gridOperation.value === '×'
+  ? 'Chaque case est multipliée par le pas défini ci-dessous.'
+  : 'Chaque case augmente selon le pas défini ci-dessous.')
+const gridEndHint = computed(() => gridOperation.value === '÷'
+  ? 'La grille est construite en remontant depuis cette dernière case pour garder des divisions entières.'
+  : 'La dernière case reste positive (≥ 0) : le reste de la grille est calculé en remontant.')
 
 const gridCellTotal = computed(() => Math.max(0, Number(props.gridCols) * Number(props.gridRows)))
 
-const gridLastValue = computed(() => {
+// Calcule base × pas^exposant sans jamais dépasser les entiers sûrs.
+function safeGridProduct(base, step, exponent) {
+  if (!Number.isSafeInteger(base) || !Number.isSafeInteger(step)) return null
+  if (base === 0 || step === 1) return base
+  let value = base
+  for (let i = 0; i < exponent; i++) {
+    value *= step
+    if (!Number.isSafeInteger(value)) return null
+  }
+  return value
+}
+
+const gridPreviewValue = computed(() => {
+  const total = gridCellTotal.value
+  if (total < 1) return null
+  const step = Number(props.gridStep) || 1
+  const span = total - 1
+  const operation = gridOperation.value
+
+  if (gridUsesEnd.value) {
+    const end = Number(props.gridEnd)
+    if (!Number.isFinite(end)) return null
+    if (operation === '÷') return safeGridProduct(end, step, span)
+    const first = end + span * step
+    return Number.isSafeInteger(first) ? first : null
+  }
+
   const start = Number(props.gridStart)
-  const step = Math.max(1, Number(props.gridStep) || 1)
-  if (!Number.isFinite(start) || gridCellTotal.value === 0) return null
-  return start + (gridCellTotal.value - 1) * step
+  if (!Number.isFinite(start)) return null
+  if (operation === '×') return safeGridProduct(start, step, span)
+  const last = start + span * step
+  return Number.isSafeInteger(last) ? last : null
 })
 
-const gridFirstValue = computed(() => {
-  const end = Number(props.gridEnd)
-  const step = Math.max(1, Number(props.gridStep) || 1)
-  if (!Number.isFinite(end) || gridCellTotal.value === 0) return null
-  return end + (gridCellTotal.value - 1) * step
-})
+const gridPreviewTooLarge = computed(() => gridCellTotal.value > 1 && gridPreviewValue.value === null)
 
 const gridHiddenPreview = computed(() => {
   const total = Math.max(1, gridCellTotal.value)
@@ -242,7 +286,7 @@ function u(op, key, val) {
           </p>
         </div>
 
-        <div v-if="!isGridMinus" class="setting-group">
+        <div v-if="!gridUsesEnd" class="setting-group">
           <div class="setting-title">Valeur de départ</div>
           <div class="range-row">
             <label>Début</label>
@@ -254,7 +298,7 @@ function u(op, key, val) {
             >
             <span class="range-sep">→</span>
             <span class="range-label">
-              dernière case : <strong>{{ gridLastValue === null ? '—' : formatNumber(gridLastValue) }}</strong>
+              dernière case : <strong>{{ gridPreviewValue === null ? '—' : formatNumber(gridPreviewValue) }}</strong>
             </span>
           </div>
           <div class="grid-presets grid-presets-3">
@@ -266,7 +310,7 @@ function u(op, key, val) {
               @click="applyGridStart(preset)"
             >{{ formatNumber(preset) }}</button>
           </div>
-          <p class="digits-hint">Chaque case augmente selon le pas défini ci-dessous.</p>
+          <p class="digits-hint">{{ gridForwardHint }}</p>
         </div>
 
         <div v-else class="setting-group">
@@ -282,7 +326,7 @@ function u(op, key, val) {
             >
             <span class="range-sep">←</span>
             <span class="range-label">
-              première case : <strong>{{ gridFirstValue === null ? '—' : formatNumber(gridFirstValue) }}</strong>
+              première case : <strong>{{ gridPreviewValue === null ? '—' : formatNumber(gridPreviewValue) }}</strong>
             </span>
           </div>
           <div class="grid-presets grid-presets-3">
@@ -294,16 +338,16 @@ function u(op, key, val) {
               @click="applyGridEnd(preset)"
             >{{ formatNumber(preset) }}</button>
           </div>
-          <p class="digits-hint">La dernière case reste positive (≥ 0) : le reste de la grille est calculé en remontant.</p>
+          <p class="digits-hint">{{ gridEndHint }}</p>
         </div>
 
+        <p v-if="gridPreviewTooLarge" class="grid-warning">
+          Valeurs trop grandes : réduis la taille de la grille ou le pas.
+        </p>
+
         <div class="setting-group">
-          <div class="setting-title">{{ isGridMinus ? 'Mode soustraction' : 'Mode addition' }}</div>
-          <p class="digits-hint">
-            {{ isGridMinus
-              ? 'Chaque case vaut la précédente − le pas choisi (ex. −2, −7).'
-              : 'Chaque case vaut la précédente + le pas choisi (ex. +2, +7).' }}
-          </p>
+          <div class="setting-title">{{ gridStepTitle }}</div>
+          <p class="digits-hint">{{ gridStepHint }}</p>
           <div class="range-row">
             <label>Pas</label>
             <input
@@ -323,7 +367,7 @@ function u(op, key, val) {
               class="grid-preset-btn"
               :class="{ active: isGridStep(step) }"
               @click="applyGridStep(step)"
-            >{{ isGridMinus ? '−' : '+' }}{{ formatNumber(step) }}</button>
+            >{{ gridStepSymbol }}{{ formatNumber(step) }}</button>
           </div>
         </div>
 
@@ -562,7 +606,7 @@ function u(op, key, val) {
       </template>
 
       <p v-if="invalid" class="settings-warn">
-        {{ gameMode === 'complements' ? 'Choisis un complément.' : gameMode === 'table' ? 'Choisis au moins une table et une opération.' : gameMode === 'mix' ? 'Choisis au moins un mode de jeu.' : isGridSettings ? 'Choisis une taille de grille et un pourcentage valides.' : 'Choisis au moins une opération.' }}
+        {{ gameMode === 'complements' ? 'Choisis un complément.' : gameMode === 'table' ? 'Choisis au moins une table et une opération.' : gameMode === 'mix' ? 'Choisis au moins un mode de jeu.' : isGridSettings ? 'Vérifie la taille, le pas et les valeurs de la grille (les nombres doivent rester entiers et raisonnables).' : 'Choisis au moins une opération.' }}
       </p>
       <button class="btn btn-start-game" :disabled="invalid" @click="emit('start-game')">🏁 Démarrer la partie</button>
       <button class="btn btn-reset-config" @click="emit('reset-config')">↺ Réinitialiser</button>
@@ -763,6 +807,16 @@ select.range-input {
   margin-top: 0.4rem;
   font-style: italic;
   color: #777;
+}
+
+.grid-warning {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+  background: rgba(255, 107, 107, 0.12);
+  color: #d64545;
+  font-size: 0.8rem;
+  font-weight: bold;
 }
 
 .btn-reset-config {
