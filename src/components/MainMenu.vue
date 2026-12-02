@@ -1,6 +1,6 @@
 <script setup>
 import Swal from 'sweetalert2'
-import { formatTime, gameModeIcon, gameModeLabel, MENU_MODES } from '@/lib/game'
+import { formatNumber, formatTime, gameModeIcon, gameModeLabel, MENU_MODES } from '@/lib/game'
 
 const props = defineProps({
   games: { type: Array, default: () => [] },
@@ -78,9 +78,9 @@ async function confirmDelete(game) {
               <div class="game-name">{{ gameLabel(game) }} · {{ modeLabel(game) }}</div>
               <div class="game-meta">
                 <span :class="{ urgent: game.timeRemaining <= 30 }">⏱️ {{ formatTime(game.timeRemaining) }}</span>
-                <span>✅ {{ game.correct }}/{{ game.total }}</span>
-                <span v-if="game.gameMode === 'grid'">🔎 {{ gridLeft(game) }}</span>
-                <span v-else>📄 {{ game.papers.length }}</span>
+                <span>✅ {{ formatNumber(game.correct) }}/{{ formatNumber(game.total) }}</span>
+                <span v-if="game.gameMode === 'grid'">🔎 {{ formatNumber(gridLeft(game)) }}</span>
+                <span v-else>📄 {{ formatNumber(game.papers.length) }}</span>
               </div>
             </div>
             <div class="game-score">{{ gamePercent(game) }}%</div>
@@ -99,7 +99,7 @@ async function confirmDelete(game) {
       <div class="best-title">🏅 Meilleur score</div>
       <div class="best-row">
         <span class="best-percent">{{ bestScore.percent }}%</span>
-        <span class="best-detail">{{ bestScore.correct }}/{{ bestScore.total }}</span>
+        <span class="best-detail">{{ formatNumber(bestScore.correct) }}/{{ formatNumber(bestScore.total) }}</span>
         <span v-if="bestScore.name" class="best-name">👤 {{ bestScore.name }}</span>
         <span class="best-count">{{ scores.length }} partie{{ scores.length > 1 ? 's' : '' }} terminée{{ scores.length > 1 ? 's' : '' }}</span>
       </div>

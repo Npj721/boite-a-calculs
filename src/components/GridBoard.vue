@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { formatNumber } from '@/lib/game'
 
 const props = defineProps({
   game: { type: Object, required: true }
@@ -112,10 +113,12 @@ function cellClass(cell, index) {
 
 function cellStyle(cell) {
   if (cell.hidden && !cell.revealed) return {}
-  const length = String(Math.abs(cell.value)).length
-  if (length >= 6) return { fontSize: '0.6rem' }
-  if (length >= 5) return { fontSize: '0.72rem' }
-  if (length >= 4) return { fontSize: '0.85rem' }
+  const length = formatNumber(cell.value).length
+  if (length >= 9) return { fontSize: '0.52rem' }
+  if (length >= 7) return { fontSize: '0.6rem' }
+  if (length >= 6) return { fontSize: '0.68rem' }
+  if (length >= 5) return { fontSize: '0.78rem' }
+  if (length >= 4) return { fontSize: '0.88rem' }
   return {}
 }
 
@@ -156,7 +159,7 @@ onBeforeUnmount(() => {
           @click="openCell(index)"
         >
           <span v-if="cell.hidden && !cell.revealed">?</span>
-          <span v-else>{{ cell.value }}</span>
+          <span v-else>{{ formatNumber(cell.value) }}</span>
         </button>
       </div>
     </div>
@@ -181,7 +184,7 @@ onBeforeUnmount(() => {
       </template>
       <template v-else>
         <span class="bar-hint">Clique sur un « ? » pour deviner le nombre (+1 par case).</span>
-        <span class="bar-left">🔎 {{ hiddenLeft }} / {{ hiddenTotal }}</span>
+        <span class="bar-left">🔎 {{ formatNumber(hiddenLeft) }} / {{ formatNumber(hiddenTotal) }}</span>
       </template>
     </div>
   </div>

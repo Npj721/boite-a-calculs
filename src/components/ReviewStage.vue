@@ -1,4 +1,6 @@
 <script setup>
+import { formatNumber, formatQuestion } from '@/lib/game'
+
 defineProps({
   reviewTarget: Object,
   modelValue: String,
@@ -16,8 +18,8 @@ const emit = defineEmits([
   <div class="review-stage">
     <div class="review-paper" :style="{ backgroundColor: reviewTarget.paper.color }">
       <div class="review-label">Correction :</div>
-      <div class="review-question">{{ reviewTarget.paper.question }}</div>
-      <div class="review-answer">{{ reviewTarget.paper.answer }}</div>
+      <div class="review-question">{{ formatQuestion(reviewTarget.paper.question) }}</div>
+      <div class="review-answer">{{ formatNumber(reviewTarget.paper.answer) }}</div>
     </div>
     <div class="input-area">
       <input

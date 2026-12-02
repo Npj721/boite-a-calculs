@@ -1,4 +1,6 @@
 <script setup>
+import { formatNumber, formatQuestion } from '@/lib/game'
+
 defineProps({
   currentPaper: Object,
   gameMode: String,
@@ -38,13 +40,13 @@ const emit = defineEmits([
         </div>
         <div class="paper-front">
           <div class="paper-label">{{ gameMode === 'complements' ? 'Complète :' : 'Calcule :' }}</div>
-          <div class="paper-question">{{ currentPaper.question }}</div>
+          <div class="paper-question">{{ formatQuestion(currentPaper.question) }}</div>
           <div class="paper-hint" v-if="mode === 'flip'">Clique pour voir la réponse</div>
           <div class="paper-hint" v-else>Écris ta réponse puis valide</div>
         </div>
         <div class="paper-back">
           <div class="paper-label">{{ gameMode === 'complements' ? 'Terme manquant :' : 'Résultat :' }}</div>
-          <div class="paper-answer">{{ currentPaper.answer }}</div>
+          <div class="paper-answer">{{ formatNumber(currentPaper.answer) }}</div>
           <div
             v-if="mode === 'input' && answerCorrect !== null"
             class="answer-badge"

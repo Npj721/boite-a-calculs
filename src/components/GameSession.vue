@@ -4,7 +4,7 @@ import GameBox from './GameBox.vue'
 import PaperCard from './PaperCard.vue'
 import BunnySprite from './BunnySprite.vue'
 import GridBoard from './GridBoard.vue'
-import { COLORS, formatTime, gameModeIcon, gameModeLabel, isGridComplete, rand } from '@/lib/game'
+import { COLORS, formatNumber, formatTime, gameModeIcon, gameModeLabel, isGridComplete, rand } from '@/lib/game'
 
 const props = defineProps({
   game: { type: Object, required: true }
@@ -257,7 +257,7 @@ function checkAnswer() {
     showError.value = true
     forceBunnyIdle()
     later(() => { showError.value = false }, 600)
-    flash(`Oups ! La réponse était ${game.currentPaper.answer} 💪`, 2000)
+    flash(`Oups ! La réponse était ${formatNumber(game.currentPaper.answer)} 💪`, 2000)
   }
   game.total++
   recordHistory(answerCorrect.value)
@@ -306,10 +306,10 @@ function onGridSolved({ index, correct, value, userAnswer }) {
     if (bonus > 0) game.timeRemaining += bonus
     burstConfetti()
     const cheer = game.streak >= 5 ? 'INCROYABLE ! 🔥' : game.streak >= 3 ? 'Super série ! ⭐' : 'Bravo ! 👏'
-    flash(bonus > 0 ? `${cheer} +${bonus} s` : cheer)
+    flash(bonus > 0 ? `${cheer} +${formatNumber(bonus)} s` : cheer)
   } else {
     game.streak = 0
-    flash(`Oups ! C'était ${value} 💪`, 2000)
+    flash(`Oups ! C'était ${formatNumber(value)} 💪`, 2000)
   }
 
   game.history.push({
@@ -408,12 +408,12 @@ onBeforeUnmount(() => {
         <span class="timer-value">{{ formattedTime }}</span>
       </div>
       <div class="stats">
-        <span class="stat" title="Bonne réponse">✅ {{ game.correct }}</span>
-        <span class="stat" title="Total">📝 {{ game.total }}</span>
-        <span v-if="isGrid" class="stat" title="Cases restantes">🔎 {{ gridHiddenLeft }}/{{ gridHiddenTotal }}</span>
-        <span v-if="isGrid && game.gridBonusTime > 0" class="stat bonus" title="Temps gagné par case trouvée">⚡ +{{ game.gridBonusTime }} s/case</span>
+        <span class="stat" title="Bonne réponse">✅ {{ formatNumber(game.correct) }}</span>
+        <span class="stat" title="Total">📝 {{ formatNumber(game.total) }}</span>
+        <span v-if="isGrid" class="stat" title="Cases restantes">🔎 {{ formatNumber(gridHiddenLeft) }}/{{ formatNumber(gridHiddenTotal) }}</span>
+        <span v-if="isGrid && game.gridBonusTime > 0" class="stat bonus" title="Temps gagné par case trouvée">⚡ +{{ formatNumber(game.gridBonusTime) }} s/case</span>
         <span v-if="scorePercent > 0" class="stat score">{{ scorePercent }}%</span>
-        <span v-if="emoji" class="streak-emoji">{{ emoji }} {{ game.streak }}</span>
+        <span v-if="emoji" class="streak-emoji">{{ emoji }} {{ formatNumber(game.streak) }}</span>
       </div>
     </div>
 

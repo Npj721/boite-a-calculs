@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import {
   COMPLEMENT_TARGETS,
   DIFFICULTY_PRESETS,
+  formatNumber,
   GRID_DIFFICULTY_PERCENT,
   GRID_DIFFICULTY_TIME,
   GRID_MAX_COLS,
@@ -195,7 +196,7 @@ function u(op, key, val) {
             >{{ preset.label }}</button>
           </div>
           <p class="digits-hint">
-            {{ gridCellTotal }} case{{ gridCellTotal > 1 ? 's' : '' }} · la grille est scrollable si elle dépasse l’écran.
+            {{ formatNumber(gridCellTotal) }} case{{ gridCellTotal > 1 ? 's' : '' }} · la grille est scrollable si elle dépasse l’écran.
           </p>
         </div>
 
@@ -211,7 +212,7 @@ function u(op, key, val) {
             >
             <span class="range-sep">→</span>
             <span class="range-label">
-              dernière case : <strong>{{ gridLastValue ?? '—' }}</strong>
+              dernière case : <strong>{{ gridLastValue === null ? '—' : formatNumber(gridLastValue) }}</strong>
             </span>
           </div>
           <div class="grid-presets grid-presets-3">
@@ -221,7 +222,7 @@ function u(op, key, val) {
               class="grid-preset-btn"
               :class="{ active: isGridStart(preset) }"
               @click="applyGridStart(preset)"
-            >{{ preset }}</button>
+            >{{ formatNumber(preset) }}</button>
           </div>
           <p class="digits-hint">Chaque case augmente de 1, jusqu’au bout de la grille (aucune limite haute à choisir).</p>
         </div>
@@ -254,7 +255,7 @@ function u(op, key, val) {
               :value="gridPercent"
               @input="updateGridPercent($event.target.value)"
             >
-            <span class="range-label">≈ {{ gridHiddenPreview }} case{{ gridHiddenPreview > 1 ? 's' : '' }} à trouver</span>
+            <span class="range-label">≈ {{ formatNumber(gridHiddenPreview) }} case{{ gridHiddenPreview > 1 ? 's' : '' }} à trouver</span>
           </div>
         </div>
 
@@ -301,7 +302,7 @@ function u(op, key, val) {
             class="target-btn"
             :class="{ active: complementTarget === target }"
             @click="emit('update:complementTarget', target)"
-          >{{ target.toLocaleString('fr-FR') }}</button>
+          >{{ formatNumber(target) }}</button>
         </div>
       </div>
 

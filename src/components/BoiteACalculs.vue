@@ -17,6 +17,7 @@ import {
   createGame,
   defaultSettings,
   DIFFICULTY_PRESETS,
+  formatNumber,
   GRID_DIFFICULTY_PERCENT,
   GRID_DIFFICULTY_TIME,
   isSettingsPlayable,
@@ -315,7 +316,7 @@ function submitReview() {
   } else {
     game.total++
     reviewCorrect.value = false
-    reviewFeedback.value = `Encore faux... La réponse était ${reviewTarget.value.paper.answer} 💪`
+    reviewFeedback.value = `Encore faux... La réponse était ${formatNumber(reviewTarget.value.paper.answer)} 💪`
   }
 
   setTimeout(() => { reviewFeedback.value = '' }, 1500)

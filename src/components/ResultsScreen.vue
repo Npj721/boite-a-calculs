@@ -1,4 +1,6 @@
 <script setup>
+import { formatNumber, formatQuestion } from '@/lib/game'
+
 defineProps({
   correct: Number,
   total: Number,
@@ -21,9 +23,9 @@ const emit = defineEmits(['new-game', 'back-to-menu', 'start-review'])
         <h2>{{ finishReason === 'grid' ? 'Grille terminée !' : finishReason === 'empty' ? 'Toutes les cartes terminées !' : 'Temps écoulé !' }}</h2>
       </div>
       <div class="results-score">
-        <span class="results-num">{{ correct }}</span>
+        <span class="results-num">{{ formatNumber(correct) }}</span>
         <span class="results-sep">/</span>
-        <span class="results-num">{{ total }}</span>
+        <span class="results-num">{{ formatNumber(total) }}</span>
         <span class="results-pct">({{ scorePercent }}%)</span>
       </div>
       <p class="results-label">bonnes réponses</p>
@@ -40,9 +42,9 @@ const emit = defineEmits(['new-game', 'back-to-menu', 'start-review'])
           class="history-item"
           :class="{ correct: item.wasCorrect, wrong: !item.wasCorrect }"
         >
-          <span class="history-q">{{ item.paper.question }}</span>
+          <span class="history-q">{{ formatQuestion(item.paper.question) }}</span>
           <span class="history-arrow">→</span>
-          <span class="history-a">{{ item.paper.answer }}</span>
+          <span class="history-a">{{ formatNumber(item.paper.answer) }}</span>
           <span class="history-badge">{{ item.wasCorrect ? '✅' : '❌' }}</span>
           <button
             v-if="!item.wasCorrect"
@@ -65,7 +67,7 @@ const emit = defineEmits(['new-game', 'back-to-menu', 'start-review'])
           class="scores-mini-row"
         >
           <span class="scores-mini-pct">{{ s.percent }}%</span>
-          <span class="scores-mini-detail">{{ s.correct }}/{{ s.total }}</span>
+          <span class="scores-mini-detail">{{ formatNumber(s.correct) }}/{{ formatNumber(s.total) }}</span>
           <span v-if="s.name" class="scores-mini-name">{{ s.name }}</span>
           <span class="scores-mini-date">{{ new Date(s.date).toLocaleDateString() }}</span>
         </div>

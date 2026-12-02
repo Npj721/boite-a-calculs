@@ -5,6 +5,22 @@ export const COMPLEMENT_TARGETS = [10, 100, 1000, 10000]
 export const MIX_MODE = 'mix'
 export const PAPERS_PER_GAME = 30
 
+const FR_NUMBER_FORMATTER = new Intl.NumberFormat('fr-FR')
+
+// Formate un nombre à la française (ex. 10000 → « 10 000 »).
+export function formatNumber(value) {
+  if (value == null || value === '') return ''
+  const n = Number(value)
+  if (!Number.isFinite(n)) return String(value)
+  return FR_NUMBER_FORMATTER.format(n)
+}
+
+// Formate les nombres présents dans un texte (ex. « 1234 + 5678 » → « 1 234 + 5 678 »).
+export function formatQuestion(question) {
+  if (typeof question !== 'string') return question
+  return question.replace(/-?\d+/g, match => formatNumber(match))
+}
+
 // Chaque mode déclare sa génération : le mode mixte les reprend tous automatiquement.
 export const GAME_MODES = [
   {
@@ -62,7 +78,7 @@ export function gameModeMeta(id) {
 
 export function gameModeLabel(game) {
   if (game.gameMode === 'complements') {
-    return `Compléments à ${(game.complementTarget || 10).toLocaleString('fr-FR')}`
+    return `Compléments à ${formatNumber(game.complementTarget || 10)}`
   }
   if (game.gameMode === 'grid' && game.grid) {
     return `Grille ${game.grid.cols} × ${game.grid.rows}`
