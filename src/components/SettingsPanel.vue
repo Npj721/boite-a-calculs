@@ -11,6 +11,7 @@ import {
   GRID_MAX_PERCENT,
   GRID_MAX_STEP,
   gridHiddenCount,
+  gridMaxSafeCells,
   gridOperationForGameMode,
   gridUsesEndValue,
   isGridGameMode,
@@ -104,6 +105,7 @@ const gridMultiplicative = computed(() => gridOperation.value === '×' || gridOp
 const gridStartPresets = computed(() => gridOperation.value === '×' ? [1, 2, 3, 5] : [0, 100, 1000])
 const gridEndPresets = computed(() => gridOperation.value === '÷' ? [0, 1, 2, 5] : [0, 99, 999])
 const gridStepPresets = computed(() => gridMultiplicative.value ? [2, 3, 5, 10] : [1, 2, 5, 10])
+const gridStepMin = computed(() => gridMultiplicative.value ? 2 : 1)
 const gridStepSymbol = computed(() => gridOperation.value === '-' ? '−' : gridOperation.value)
 const gridStepTitle = computed(() => ({
   '+': 'Mode addition',
@@ -145,22 +147,59 @@ const gridPreviewValue = computed(() => {
   const span = total - 1
   const operation = gridOperation.value
 
+  if (gridMultiplicative.value && step < 2) return null
+
   if (gridUsesEnd.value) {
     const end = Number(props.gridEnd)
     if (!Number.isFinite(end)) return null
-    if (operation === '÷') return safeGridProduct(end, step, span)
+    if (operation === '÷') {
+      if (end <= 0) return null
+      return safeGridProduct(end, step, span)
+    }
     const first = end + span * step
     return Number.isSafeInteger(first) ? first : null
   }
 
   const start = Number(props.gridStart)
   if (!Number.isFinite(start)) return null
-  if (operation === '×') return safeGridProduct(start, step, span)
+  if (operation === '×') {
+    if (start === 0) return null
+    return safeGridProduct(start, step, span)
+  }
   const last = start + span * step
   return Number.isSafeInteger(last) ? last : null
 })
 
-const gridPreviewTooLarge = computed(() => gridCellTotal.value > 1 && gridPreviewValue.value === null)
+const gridMaxCells = computed(() => {
+  if (!gridMultiplicative.value) return GRID_MAX_COLS * GRID_MAX_ROWS
+  const step = Number(props.gridStep) || 1
+  const base = gridOperation.value === '÷' ? Number(props.gridEnd) : Number(props.gridStart)
+  if (!Number.isFinite(base) || !Number.isSafeInteger(step)) return 0
+  if (gridOperation.value === '×' && base === 0) return 0
+  if (gridOperation.value === '÷' && base <= 0) return 0
+  return gridMaxSafeCells(base, step)
+})
+
+const gridInvalidBase = computed(() => {
+  if (!gridMultiplicative.value) return false
+  return gridOperation.value === '×'
+    ? Number(props.gridStart) === 0
+    : Number(props.gridEnd) <= 0
+})
+
+const gridInvalidStep = computed(() => gridMultiplicative.value && (Number(props.gridStep) || 1) < 2)
+
+const gridSizeTooLarge = computed(() =>
+  gridMultiplicative.value &&
+  gridCellTotal.value > 1 &&
+  !gridInvalidBase.value &&
+  !gridInvalidStep.value &&
+  gridCellTotal.value > gridMaxCells.value
+)
+
+const gridPreviewTooLarge = computed(() =>
+  gridCellTotal.value > 1 && (gridInvalidBase.value || gridInvalidStep.value || gridSizeTooLarge.value)
+)
 
 const gridHiddenPreview = computed(() => gridHiddenCount(props.gridCols, props.gridRows, props.gridPercent))
 
@@ -201,7 +240,7 @@ function updateGridStep(value) {
   if (value === '') return
   const n = Number(value)
   if (!Number.isFinite(n)) return
-  emit('update:gridStep', Math.min(GRID_MAX_STEP, Math.max(1, Math.round(n))))
+  emit('update:gridStep', Math.min(GRID_MAX_STEP, Math.max(gridStepMin.value, Math.round(n))))
 }
 
 function emitGridNumber(field, value, fallback = null) {
@@ -344,7 +383,17 @@ function u(op, key, val) {
         </div>
 
         <p v-if="gridPreviewTooLarge" class="grid-warning">
-          Valeurs trop grandes : réduis la taille de la grille ou le pas.
+          <template v-if="gridInvalidStep">
+            Pour les grilles × et ÷, choisis un pas d’au moins 2.
+          </template>
+          <template v-else-if="gridInvalidBase">
+            {{ gridOperation === '×'
+              ? 'Pour une grille ×, la valeur de départ doit être différente de 0.'
+              : 'Pour une grille ÷, la dernière case doit être supérieure à 0.' }}
+          </template>
+          <template v-else>
+            Valeurs trop grandes pour cette grille : maximum {{ formatNumber(gridMaxCells) }} cases avec ces réglages. Réduis la taille, ou choisis une valeur de départ/fin ou un pas plus petit.
+          </template>
         </p>
 
         <div class="setting-group">
@@ -355,7 +404,7 @@ function u(op, key, val) {
             <input
               class="range-input range-full"
               type="number"
-              min="1"
+              :min="gridStepMin"
               :max="GRID_MAX_STEP"
               :value="gridStep"
               @input="updateGridStep($event.target.value)"
@@ -608,7 +657,7 @@ function u(op, key, val) {
       </template>
 
       <p v-if="invalid" class="settings-warn">
-        {{ gameMode === 'complements' ? 'Choisis un complément.' : gameMode === 'table' ? 'Choisis au moins une table et une opération.' : gameMode === 'mix' ? 'Choisis au moins un mode de jeu.' : isGridSettings ? 'Vérifie la taille, le pas et les valeurs de la grille (les nombres doivent rester entiers et raisonnables).' : 'Choisis au moins une opération.' }}
+        {{ gameMode === 'complements' ? 'Choisis un complément.' : gameMode === 'table' ? 'Choisis au moins une table et une opération.' : gameMode === 'mix' ? 'Choisis au moins un mode de jeu.' : isGridSettings ? 'Vérifie la taille, le pas et les valeurs de la grille. Les grilles × et ÷ doivent garder des nombres entiers et pas trop grands.' : 'Choisis au moins une opération.' }}
       </p>
       <button class="btn btn-start-game" :disabled="invalid" @click="emit('start-game')">🏁 Démarrer la partie</button>
       <button class="btn btn-reset-config" @click="emit('reset-config')">↺ Réinitialiser</button>

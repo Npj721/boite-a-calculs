@@ -361,16 +361,19 @@ function hasTableSelection(settings) {
     Object.values(settings.selectedTables || {}).some(Boolean)
 }
 
-// Calcule base × pas^exposant en s'arrêtant dès que le résultat n'est plus un entier sûr.
-function safeGridProduct(base, step, exponent) {
-  if (!Number.isSafeInteger(base) || !Number.isSafeInteger(step)) return null
-  if (base === 0 || step === 1) return base
+// Nombre maximal de cases avant de dépasser les entiers sûrs pour base × pas^(n-1).
+export function gridMaxSafeCells(base, step) {
+  if (!Number.isSafeInteger(base) || !Number.isSafeInteger(step) || step < 1) return 0
+  if (base === 0 || step === 1) return GRID_MAX_COLS * GRID_MAX_ROWS
+  const absoluteLimit = GRID_MAX_COLS * GRID_MAX_ROWS
   let value = base
-  for (let i = 0; i < exponent; i++) {
+  let cells = 1
+  while (cells < absoluteLimit) {
     value *= step
-    if (!Number.isSafeInteger(value)) return null
+    if (!Number.isSafeInteger(value)) break
+    cells++
   }
-  return value
+  return cells
 }
 
 function isGridSettingsPlayable(settings) {
@@ -385,8 +388,11 @@ function isGridSettingsPlayable(settings) {
   const operation = gridOperationForGameMode(settings.gameMode)
   const multiplicative = operation === '×' || operation === '÷'
   const base = operation === '÷' ? end : start
-  const safeSequence = !multiplicative ||
-    (Number.isFinite(base) && safeGridProduct(base, step, cols * rows - 1) !== null)
+  const invalidMultiplicative = multiplicative && (
+    step < 2 ||
+    (operation === '×' ? start === 0 : end <= 0)
+  )
+  const safeSequence = !multiplicative || gridMaxSafeCells(base, step) >= cols * rows
   return Number.isFinite(cols) && cols >= 1 && cols <= GRID_MAX_COLS &&
     Number.isFinite(rows) && rows >= 1 && rows <= GRID_MAX_ROWS &&
     cols * rows >= 2 &&
@@ -394,6 +400,7 @@ function isGridSettingsPlayable(settings) {
     Number.isFinite(start) &&
     Number.isFinite(end) && end >= 0 &&
     Number.isFinite(step) && step >= 1 && step <= GRID_MAX_STEP &&
+    !invalidMultiplicative &&
     safeSequence &&
     Number.isFinite(startTime) && startTime >= 10 && startTime <= 3600 &&
     Number.isFinite(bonus) && bonus >= 0 && bonus <= 120

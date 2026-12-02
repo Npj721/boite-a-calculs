@@ -178,6 +178,14 @@ function updateGameMode(mode) {
   rememberMode(draft.value.gameMode, draft.value.mode)
   draft.value.gameMode = mode
   draft.value.mode = modeForGame(mode)
+  // Les grilles multiplicatives n'ont aucun intérêt avec un pas de 1 ou une base nulle.
+  if (mode === 'grid-multiply') {
+    if (Number(draft.value.gridStep) < 2) draft.value.gridStep = 2
+    if (Number(draft.value.gridStart) === 0) draft.value.gridStart = 1
+  } else if (mode === 'grid-divide') {
+    if (Number(draft.value.gridStep) < 2) draft.value.gridStep = 2
+    if (Number(draft.value.gridEnd) <= 0) draft.value.gridEnd = 1
+  }
   if (isGridGameMode(mode) && GRID_DIFFICULTY_PERCENT[draft.value.difficulty]) {
     const level = draft.value.difficulty
     draft.value.gridPercent = GRID_DIFFICULTY_PERCENT[level]
