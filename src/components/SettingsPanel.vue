@@ -8,7 +8,9 @@ import {
   GRID_DIFFICULTY_TIME,
   GRID_MAX_COLS,
   GRID_MAX_ROWS,
+  GRID_MAX_PERCENT,
   GRID_MAX_STEP,
+  gridHiddenCount,
   gridOperationForGameMode,
   gridUsesEndValue,
   isGridGameMode,
@@ -160,11 +162,7 @@ const gridPreviewValue = computed(() => {
 
 const gridPreviewTooLarge = computed(() => gridCellTotal.value > 1 && gridPreviewValue.value === null)
 
-const gridHiddenPreview = computed(() => {
-  const total = Math.max(1, gridCellTotal.value)
-  const percent = Math.min(50, Math.max(1, Number(props.gridPercent) || 1))
-  return Math.min(total, Math.max(1, Math.round(total * percent / 100)))
-})
+const gridHiddenPreview = computed(() => gridHiddenCount(props.gridCols, props.gridRows, props.gridPercent))
 
 function applyGridSize(preset) {
   emit('update:gridCols', preset.cols)
@@ -215,7 +213,11 @@ function emitGridNumber(field, value, fallback = null) {
 }
 
 function updateGridPercent(value) {
-  emitGridNumber('gridPercent', value, 'custom')
+  if (value === '') return
+  const n = Number(value)
+  if (!Number.isFinite(n)) return
+  emit('update:gridPercent', Math.min(GRID_MAX_PERCENT, Math.max(1, Math.round(n))))
+  emit('apply-difficulty', 'custom')
 }
 
 function updateGridTime(field, value) {
@@ -395,7 +397,7 @@ function u(op, key, val) {
               class="range-input range-full"
               type="number"
               min="1"
-              max="50"
+              :max="GRID_MAX_PERCENT"
               :value="gridPercent"
               @input="updateGridPercent($event.target.value)"
             >

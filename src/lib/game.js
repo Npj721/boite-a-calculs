@@ -286,6 +286,7 @@ export const GRID_DIFFICULTY_TIME = {
 export const GRID_MAX_COLS = 100
 export const GRID_MAX_ROWS = 100
 export const GRID_MAX_STEP = 1000
+export const GRID_MAX_PERCENT = 90
 
 export function defaultSettings() {
   return {
@@ -335,7 +336,7 @@ export function normalizeSettings(raw) {
     selectedTables: { ...base.selectedTables, ...(raw.selectedTables || {}) },
     gridCols: clampInt(raw.gridCols, 1, GRID_MAX_COLS, base.gridCols),
     gridRows: clampInt(raw.gridRows, 1, GRID_MAX_ROWS, base.gridRows),
-    gridPercent: clampInt(raw.gridPercent, 1, 50, base.gridPercent),
+    gridPercent: clampInt(raw.gridPercent, 1, GRID_MAX_PERCENT, base.gridPercent),
     gridStart,
     gridEnd,
     gridStep: clampInt(raw.gridStep, 1, GRID_MAX_STEP, base.gridStep),
@@ -389,7 +390,7 @@ function isGridSettingsPlayable(settings) {
   return Number.isFinite(cols) && cols >= 1 && cols <= GRID_MAX_COLS &&
     Number.isFinite(rows) && rows >= 1 && rows <= GRID_MAX_ROWS &&
     cols * rows >= 2 &&
-    Number.isFinite(percent) && percent >= 1 && percent <= 50 &&
+    Number.isFinite(percent) && percent >= 1 && percent <= GRID_MAX_PERCENT &&
     Number.isFinite(start) &&
     Number.isFinite(end) && end >= 0 &&
     Number.isFinite(step) && step >= 1 && step <= GRID_MAX_STEP &&
@@ -590,8 +591,10 @@ function generateTablePapers(settings, limit, used = new Set()) {
 
 export function gridHiddenCount(cols, rows, percent) {
   const total = Math.max(1, clampInt(cols, 1, GRID_MAX_COLS, 10) * clampInt(rows, 1, GRID_MAX_ROWS, 10))
-  const p = clampInt(percent, 1, 50, 10)
-  return Math.min(total, Math.max(1, Math.round(total * p / 100)))
+  const p = clampInt(percent, 1, GRID_MAX_PERCENT, 10)
+  // On garde toujours au moins une case visible pour que la grille reste devinable.
+  const maxHidden = Math.max(1, total - 1)
+  return Math.min(maxHidden, Math.max(1, Math.round(total * p / 100)))
 }
 
 function createGrid(settings) {
@@ -736,7 +739,7 @@ function normalizeGrid(raw) {
     end: Number.isFinite(raw.end) ? raw.end : cells[cells.length - 1].value,
     operation,
     step: clampInt(raw.step, 1, GRID_MAX_STEP, 1),
-    percent: clampInt(raw.percent, 1, 50, 10),
+    percent: clampInt(raw.percent, 1, GRID_MAX_PERCENT, 10),
     hiddenCount: cells.filter(cell => cell.hidden).length,
     cells
   }
