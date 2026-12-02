@@ -54,7 +54,7 @@ export const GAME_MODES = [
 
 export const GRID_MODE_META = {
   id: 'grid',
-  label: 'Grille',
+  label: 'Grille (+)',
   icon: '🔢',
   sub: 'Nombres cachés',
   className: 'grid'
@@ -71,6 +71,26 @@ export const MIX_MODE_META = {
 // La grille est volontairement hors de GAME_MODES : elle ne participe pas au mode mixte.
 export const MENU_MODES = [...GAME_MODES, GRID_MODE_META, MIX_MODE_META]
 export const ALL_GAME_MODES = MENU_MODES.map(mode => mode.id)
+
+// Regroupement du menu principal : les jeux de calculs d'un côté, les grilles de l'autre.
+export const MENU_CATEGORIES = [
+  {
+    id: 'calc',
+    label: 'Boîte à calculs',
+    icon: '🧮',
+    sub: 'Calculs, tables, compléments et mixte',
+    className: 'calculs',
+    modeIds: [...GAME_MODES.map(mode => mode.id), MIX_MODE]
+  },
+  {
+    id: 'grids',
+    label: 'Grilles',
+    icon: '🔢',
+    sub: 'Nombres cachés',
+    className: 'grid',
+    modeIds: ['grid']
+  }
+]
 
 export function gameModeMeta(id) {
   return MENU_MODES.find(mode => mode.id === id) || MENU_MODES[0]

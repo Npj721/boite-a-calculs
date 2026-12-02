@@ -1,6 +1,7 @@
 <script setup>
+import { computed, ref } from 'vue'
 import Swal from 'sweetalert2'
-import { formatNumber, formatTime, gameModeIcon, gameModeLabel, MENU_MODES } from '@/lib/game'
+import { formatNumber, formatTime, gameModeIcon, gameModeLabel, MENU_CATEGORIES, MENU_MODES } from '@/lib/game'
 
 const props = defineProps({
   games: { type: Array, default: () => [] },
@@ -9,6 +10,24 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['new-game', 'resume', 'delete'])
+
+const activeCategoryId = ref(null)
+const activeCategory = computed(() => MENU_CATEGORIES.find(category => category.id === activeCategoryId.value) || null)
+const activeModes = computed(() => {
+  const category = activeCategory.value
+  if (!category) return []
+  return category.modeIds
+    .map(id => MENU_MODES.find(mode => mode.id === id))
+    .filter(Boolean)
+})
+
+function openCategory(id) {
+  activeCategoryId.value = id
+}
+
+function closeCategory() {
+  activeCategoryId.value = null
+}
 
 function gamePercent(game) {
   return game.total ? Math.round(game.correct / game.total * 100) : 0
@@ -53,19 +72,49 @@ async function confirmDelete(game) {
   <div class="main-menu">
     <div class="menu-hero">
       <h1 class="hero-title">Boîte à Calculs</h1>
-      <div class="mode-buttons">
-        <button
-          v-for="mode in MENU_MODES"
-          :key="mode.id"
-          class="mode-choice"
-          :class="mode.className"
-          @click="emit('new-game', mode.id)"
-        >
-          <span class="choice-icon">{{ mode.icon }}</span>
-          <span class="choice-title">{{ mode.label }}</span>
-          <span class="choice-sub">{{ mode.sub }}</span>
-        </button>
-      </div>
+
+      <template v-if="!activeCategory">
+        <p class="hero-sub">Choisis une catégorie de jeu</p>
+        <div class="category-buttons">
+          <button
+            v-for="category in MENU_CATEGORIES"
+            :key="category.id"
+            class="category-choice"
+            :class="category.className"
+            @click="openCategory(category.id)"
+          >
+            <span class="choice-icon">{{ category.icon }}</span>
+            <span class="category-text">
+              <span class="choice-title">{{ category.label }}</span>
+              <span class="choice-sub">{{ category.sub }}</span>
+            </span>
+            <span class="choice-arrow">→</span>
+          </button>
+        </div>
+      </template>
+
+      <template v-else>
+        <div class="submenu-header">
+          <button class="submenu-back" @click="closeCategory">← Retour</button>
+          <h2 class="submenu-title">
+            <span class="submenu-icon">{{ activeCategory.icon }}</span>
+            {{ activeCategory.label }}
+          </h2>
+        </div>
+        <div class="mode-buttons">
+          <button
+            v-for="mode in activeModes"
+            :key="mode.id"
+            class="mode-choice"
+            :class="mode.className"
+            @click="emit('new-game', mode.id)"
+          >
+            <span class="choice-icon">{{ mode.icon }}</span>
+            <span class="choice-title">{{ mode.label }}</span>
+            <span class="choice-sub">{{ mode.sub }}</span>
+          </button>
+        </div>
+      </template>
     </div>
 
     <div v-if="games.length > 0" class="menu-section">
@@ -155,6 +204,96 @@ async function confirmDelete(game) {
   margin-top: 0.4rem;
   flex-wrap: wrap;
 }
+
+.category-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  width: 100%;
+  margin-top: 0.4rem;
+}
+
+.category-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  border: none;
+  border-radius: 18px;
+  padding: 1rem 1.1rem;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: white;
+  background: linear-gradient(135deg, #888, #666);
+  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+.category-choice.calculs { background: linear-gradient(135deg, #FF6B6B, #ee5a24); }
+.category-choice.grid { background: linear-gradient(135deg, #7F7FD5, #5B86E5); }
+
+.category-choice:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 9px 26px rgba(0, 0, 0, 0.28);
+}
+
+.category-choice .choice-icon { font-size: 2.2rem; }
+
+.category-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.category-choice .choice-title { font-size: 1.2rem; }
+
+.category-choice .choice-title,
+.category-choice .choice-sub {
+  display: block;
+}
+
+.choice-arrow {
+  margin-left: auto;
+  font-size: 1.4rem;
+  font-weight: bold;
+  opacity: 0.8;
+}
+
+.submenu-header {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+}
+
+.submenu-back {
+  border: none;
+  border-radius: 50px;
+  padding: 0.45rem 0.9rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: bold;
+  color: white;
+  background: rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+
+.submenu-back:hover { background: rgba(0, 0, 0, 0.35); }
+
+.submenu-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1.25rem;
+  color: white;
+  text-align: left;
+}
+
+.submenu-icon { font-size: 1.5rem; }
 
 .mode-choice {
   flex: 1 1 120px;
