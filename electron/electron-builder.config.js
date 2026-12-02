@@ -18,4 +18,8 @@ module.exports = {
     // Platform runtime + plugins, prepared by `capacitor-electron vendor`.
     { from: 'vendor/node_modules', to: 'node_modules' },
   ],
+  win: {
+    target: 'nsis',
+    icon: 'assets/icon-only.png',
+  },
 };
