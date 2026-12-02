@@ -9,6 +9,7 @@ import {
   GRID_MAX_COLS,
   GRID_MAX_ROWS,
   GRID_MAX_STEP,
+  isGridGameMode,
   MENU_MODES
 } from '@/lib/game'
 
@@ -27,6 +28,7 @@ const props = defineProps({
   gridRows: { type: Number, default: 10 },
   gridPercent: { type: Number, default: 10 },
   gridStart: { type: Number, default: 0 },
+  gridEnd: { type: Number, default: 0 },
   gridStep: { type: Number, default: 1 },
   gridStartTime: { type: Number, default: 90 },
   gridBonusTime: { type: Number, default: 12 },
@@ -49,6 +51,7 @@ const emit = defineEmits([
   'update:gridRows',
   'update:gridPercent',
   'update:gridStart',
+  'update:gridEnd',
   'update:gridStep',
   'update:gridStartTime',
   'update:gridBonusTime',
@@ -91,7 +94,11 @@ const gridSizePresets = [
 ]
 
 const gridStartPresets = [0, 100, 1000]
+const gridEndPresets = [0, 99, 999]
 const gridStepPresets = [1, 2, 5, 10]
+
+const isGridSettings = computed(() => isGridGameMode(props.gameMode))
+const isGridMinus = computed(() => props.gameMode === 'grid-minus')
 
 const gridCellTotal = computed(() => Math.max(0, Number(props.gridCols) * Number(props.gridRows)))
 
@@ -100,6 +107,13 @@ const gridLastValue = computed(() => {
   const step = Math.max(1, Number(props.gridStep) || 1)
   if (!Number.isFinite(start) || gridCellTotal.value === 0) return null
   return start + (gridCellTotal.value - 1) * step
+})
+
+const gridFirstValue = computed(() => {
+  const end = Number(props.gridEnd)
+  const step = Math.max(1, Number(props.gridStep) || 1)
+  if (!Number.isFinite(end) || gridCellTotal.value === 0) return null
+  return end + (gridCellTotal.value - 1) * step
 })
 
 const gridHiddenPreview = computed(() => {
@@ -123,6 +137,14 @@ function applyGridStart(value) {
 
 function isGridStart(value) {
   return props.gridStart === value
+}
+
+function applyGridEnd(value) {
+  emit('update:gridEnd', value)
+}
+
+function isGridEnd(value) {
+  return props.gridEnd === value
 }
 
 function applyGridStep(value) {
@@ -182,7 +204,7 @@ function u(op, key, val) {
         </div>
       </div>
 
-      <template v-if="gameMode === 'grid'">
+      <template v-if="isGridSettings">
         <div class="setting-group">
           <div class="setting-title">Taille de la grille</div>
           <div class="range-row">
@@ -220,7 +242,7 @@ function u(op, key, val) {
           </p>
         </div>
 
-        <div class="setting-group">
+        <div v-if="!isGridMinus" class="setting-group">
           <div class="setting-title">Valeur de départ</div>
           <div class="range-row">
             <label>Début</label>
@@ -247,9 +269,41 @@ function u(op, key, val) {
           <p class="digits-hint">Chaque case augmente selon le pas défini ci-dessous.</p>
         </div>
 
+        <div v-else class="setting-group">
+          <div class="setting-title">Valeur de la dernière case</div>
+          <div class="range-row">
+            <label>Fin</label>
+            <input
+              class="range-input range-full"
+              type="number"
+              min="0"
+              :value="gridEnd"
+              @input="emitGridNumber('gridEnd', $event.target.value)"
+            >
+            <span class="range-sep">←</span>
+            <span class="range-label">
+              première case : <strong>{{ gridFirstValue === null ? '—' : formatNumber(gridFirstValue) }}</strong>
+            </span>
+          </div>
+          <div class="grid-presets grid-presets-3">
+            <button
+              v-for="preset in gridEndPresets"
+              :key="preset"
+              class="grid-preset-btn"
+              :class="{ active: isGridEnd(preset) }"
+              @click="applyGridEnd(preset)"
+            >{{ formatNumber(preset) }}</button>
+          </div>
+          <p class="digits-hint">La dernière case reste positive (≥ 0) : le reste de la grille est calculé en remontant.</p>
+        </div>
+
         <div class="setting-group">
-          <div class="setting-title">Mode addition</div>
-          <p class="digits-hint">Chaque case vaut la précédente + le pas choisi (ex. +2, +7).</p>
+          <div class="setting-title">{{ isGridMinus ? 'Mode soustraction' : 'Mode addition' }}</div>
+          <p class="digits-hint">
+            {{ isGridMinus
+              ? 'Chaque case vaut la précédente − le pas choisi (ex. −2, −7).'
+              : 'Chaque case vaut la précédente + le pas choisi (ex. +2, +7).' }}
+          </p>
           <div class="range-row">
             <label>Pas</label>
             <input
@@ -269,7 +323,7 @@ function u(op, key, val) {
               class="grid-preset-btn"
               :class="{ active: isGridStep(step) }"
               @click="applyGridStep(step)"
-            >+{{ formatNumber(step) }}</button>
+            >{{ isGridMinus ? '−' : '+' }}{{ formatNumber(step) }}</button>
           </div>
         </div>
 
@@ -369,7 +423,7 @@ function u(op, key, val) {
         <p v-if="presetHint" class="difficulty-hint">{{ presetHint }}</p>
       </div>
 
-      <div v-if="gameMode !== 'grid'" class="setting-group">
+      <div v-if="!isGridSettings" class="setting-group">
         <div class="setting-title">Durée de la partie</div>
         <div class="duration-row">
           <button
@@ -391,7 +445,7 @@ function u(op, key, val) {
         </div>
       </div>
 
-      <div v-if="gameMode !== 'grid'" class="setting-group">
+      <div v-if="!isGridSettings" class="setting-group">
         <div class="setting-title">Mode de réponse</div>
         <div class="mode-toggle">
           <span class="mode-label" :class="{ active: mode === 'flip' }" @click="emit('update:mode', 'flip')">🃏 Retourner</span>
@@ -508,7 +562,7 @@ function u(op, key, val) {
       </template>
 
       <p v-if="invalid" class="settings-warn">
-        {{ gameMode === 'complements' ? 'Choisis un complément.' : gameMode === 'table' ? 'Choisis au moins une table et une opération.' : gameMode === 'mix' ? 'Choisis au moins un mode de jeu.' : gameMode === 'grid' ? 'Choisis une taille de grille et un pourcentage valides.' : 'Choisis au moins une opération.' }}
+        {{ gameMode === 'complements' ? 'Choisis un complément.' : gameMode === 'table' ? 'Choisis au moins une table et une opération.' : gameMode === 'mix' ? 'Choisis au moins un mode de jeu.' : isGridSettings ? 'Choisis une taille de grille et un pourcentage valides.' : 'Choisis au moins une opération.' }}
       </p>
       <button class="btn btn-start-game" :disabled="invalid" @click="emit('start-game')">🏁 Démarrer la partie</button>
       <button class="btn btn-reset-config" @click="emit('reset-config')">↺ Réinitialiser</button>

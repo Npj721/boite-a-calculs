@@ -20,6 +20,7 @@ import {
   formatNumber,
   GRID_DIFFICULTY_PERCENT,
   GRID_DIFFICULTY_TIME,
+  isGridGameMode,
   isSettingsPlayable,
   normalizeGame,
   normalizeSettings,
@@ -138,12 +139,12 @@ function saveModePreferences() {
 
 // La grille impose la saisie ; les autres modes retombent sur « retourner » par défaut.
 function modeForGame(gameMode) {
-  if (gameMode === 'grid') return 'input'
+  if (isGridGameMode(gameMode)) return 'input'
   return modePreferences[gameMode] === 'input' ? 'input' : 'flip'
 }
 
 function rememberMode(gameMode, mode) {
-  if (gameMode === 'grid') return
+  if (isGridGameMode(gameMode)) return
   const value = mode === 'input' ? 'input' : 'flip'
   if (modePreferences[gameMode] === value) return
   modePreferences = { ...modePreferences, [gameMode]: value }
@@ -167,7 +168,7 @@ function openNewGame(mode) {
   if (ALL_GAME_MODES.includes(mode)) saved.gameMode = mode
   saved.mode = modeForGame(saved.gameMode)
   draft.value = saved
-  if (mode === 'grid') updateGameMode('grid')
+  if (isGridGameMode(mode)) updateGameMode(mode)
   reviewTarget.value = null
   reviewFeedback.value = ''
   showSettings.value = true
@@ -177,7 +178,7 @@ function updateGameMode(mode) {
   rememberMode(draft.value.gameMode, draft.value.mode)
   draft.value.gameMode = mode
   draft.value.mode = modeForGame(mode)
-  if (mode === 'grid' && GRID_DIFFICULTY_PERCENT[draft.value.difficulty]) {
+  if (isGridGameMode(mode) && GRID_DIFFICULTY_PERCENT[draft.value.difficulty]) {
     const level = draft.value.difficulty
     draft.value.gridPercent = GRID_DIFFICULTY_PERCENT[level]
     draft.value.gridStartTime = GRID_DIFFICULTY_TIME[level].start
@@ -379,7 +380,7 @@ function cancelReview() {
 <template>
   <div
     class="boite-container"
-    :class="{ 'grid-view': view === 'game' && activeGame && activeGame.gameMode === 'grid' }"
+    :class="{ 'grid-view': view === 'game' && activeGame && isGridGameMode(activeGame.gameMode) }"
     :style="backgroundStyle"
   >
     <MainMenu
@@ -440,6 +441,7 @@ function cancelReview() {
       :grid-rows="draft.gridRows"
       :grid-percent="draft.gridPercent"
       :grid-start="draft.gridStart"
+      :grid-end="draft.gridEnd"
       :grid-step="draft.gridStep"
       :grid-start-time="draft.gridStartTime"
       :grid-bonus-time="draft.gridBonusTime"
@@ -459,6 +461,7 @@ function cancelReview() {
       @update:grid-rows="draft.gridRows = $event"
       @update:grid-percent="draft.gridPercent = $event"
       @update:grid-start="draft.gridStart = $event"
+      @update:grid-end="draft.gridEnd = $event"
       @update:grid-step="draft.gridStep = $event"
       @update:grid-start-time="draft.gridStartTime = $event"
       @update:grid-bonus-time="draft.gridBonusTime = $event"

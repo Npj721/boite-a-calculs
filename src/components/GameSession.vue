@@ -4,7 +4,7 @@ import GameBox from './GameBox.vue'
 import PaperCard from './PaperCard.vue'
 import BunnySprite from './BunnySprite.vue'
 import GridBoard from './GridBoard.vue'
-import { COLORS, formatNumber, formatTime, gameModeIcon, gameModeLabel, isGridComplete, rand } from '@/lib/game'
+import { COLORS, formatNumber, formatTime, gameModeIcon, gameModeLabel, isGridComplete, isGridGameMode, rand } from '@/lib/game'
 
 const props = defineProps({
   game: { type: Object, required: true }
@@ -85,7 +85,7 @@ function burstConfetti() {
   }, 1500)
 }
 
-const isGrid = computed(() => game.gameMode === 'grid' && Boolean(game.grid))
+const isGrid = computed(() => isGridGameMode(game.gameMode) && Boolean(game.grid))
 const gridHiddenTotal = computed(() => game.grid ? game.grid.cells.filter(cell => cell.hidden).length : 0)
 const gridHiddenLeft = computed(() => game.grid ? game.grid.cells.filter(cell => cell.hidden && !cell.revealed).length : 0)
 

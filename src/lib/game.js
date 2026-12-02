@@ -55,9 +55,22 @@ export const GAME_MODES = [
 export const GRID_MODE_META = {
   id: 'grid',
   label: 'Grille (+)',
-  icon: '🔢',
-  sub: 'Nombres cachés',
+  icon: '➕',
+  sub: 'Chaque case + le pas',
   className: 'grid'
+}
+
+export const GRID_MINUS_MODE_META = {
+  id: 'grid-minus',
+  label: 'Grille (−)',
+  icon: '➖',
+  sub: 'Chaque case − le pas',
+  className: 'grid-minus'
+}
+
+// Toutes les grilles partagent les mêmes réglages, seul le sens de progression change.
+export function isGridGameMode(gameMode) {
+  return gameMode === 'grid' || gameMode === 'grid-minus'
 }
 
 export const MIX_MODE_META = {
@@ -69,7 +82,7 @@ export const MIX_MODE_META = {
 }
 
 // La grille est volontairement hors de GAME_MODES : elle ne participe pas au mode mixte.
-export const MENU_MODES = [...GAME_MODES, GRID_MODE_META, MIX_MODE_META]
+export const MENU_MODES = [...GAME_MODES, GRID_MODE_META, GRID_MINUS_MODE_META, MIX_MODE_META]
 export const ALL_GAME_MODES = MENU_MODES.map(mode => mode.id)
 
 // Regroupement du menu principal : les jeux de calculs d'un côté, les grilles de l'autre.
@@ -88,7 +101,7 @@ export const MENU_CATEGORIES = [
     icon: '🔢',
     sub: 'Nombres cachés',
     className: 'grid',
-    modeIds: ['grid']
+    modeIds: ['grid', 'grid-minus']
   }
 ]
 
@@ -100,9 +113,11 @@ export function gameModeLabel(game) {
   if (game.gameMode === 'complements') {
     return `Compléments à ${formatNumber(game.complementTarget || 10)}`
   }
-  if (game.gameMode === 'grid' && game.grid) {
+  if (isGridGameMode(game.gameMode) && game.grid) {
     const step = game.grid.step || 1
-    return `Grille ${game.grid.cols} × ${game.grid.rows}${step > 1 ? ` · +${formatNumber(step)}` : ''}`
+    const operation = game.grid.operation === '-' ? '−' : '+'
+    const detail = step > 1 || operation === '−' ? ` · ${operation}${formatNumber(step)}` : ''
+    return `Grille ${game.grid.cols} × ${game.grid.rows}${detail}`
   }
   return gameModeMeta(game.gameMode).label
 }
@@ -251,6 +266,7 @@ export function defaultSettings() {
     gridRows: 10,
     gridPercent: 10,
     gridStart: 0,
+    gridEnd: 0,
     gridStep: 1,
     gridStartTime: 90,
     gridBonusTime: 12
@@ -262,9 +278,11 @@ export function normalizeSettings(raw) {
   if (!raw || typeof raw !== 'object') return base
 
   const gameMode = ALL_GAME_MODES.includes(raw.gameMode) ? raw.gameMode : 'calculs'
-  const isGrid = gameMode === 'grid'
+  const isGrid = isGridGameMode(gameMode)
   // Migration depuis l'ancienne plage de départ (min/max) : seule la borne basse compte désormais.
   const gridStart = clampInt(raw.gridStart ?? raw.gridStartMin, -99999, 99999, base.gridStart)
+  // Pour les grilles (−), la dernière case est la plus petite : elle doit rester positive.
+  const gridEnd = clampInt(raw.gridEnd, 0, 99999, base.gridEnd)
 
   const settings = {
     ...base,
@@ -282,6 +300,7 @@ export function normalizeSettings(raw) {
     gridRows: clampInt(raw.gridRows, 1, GRID_MAX_ROWS, base.gridRows),
     gridPercent: clampInt(raw.gridPercent, 1, 50, base.gridPercent),
     gridStart,
+    gridEnd,
     gridStep: clampInt(raw.gridStep, 1, GRID_MAX_STEP, base.gridStep),
     gridStartTime: clampInt(raw.gridStartTime, 10, 3600, base.gridStartTime),
     gridBonusTime: clampInt(raw.gridBonusTime, 0, 120, base.gridBonusTime),
@@ -309,6 +328,7 @@ function isGridSettingsPlayable(settings) {
   const rows = Number(settings.gridRows)
   const percent = Number(settings.gridPercent)
   const start = Number(settings.gridStart)
+  const end = Number(settings.gridEnd)
   const step = Number(settings.gridStep)
   const startTime = Number(settings.gridStartTime)
   const bonus = Number(settings.gridBonusTime)
@@ -317,6 +337,7 @@ function isGridSettingsPlayable(settings) {
     cols * rows >= 2 &&
     Number.isFinite(percent) && percent >= 1 && percent <= 50 &&
     Number.isFinite(start) &&
+    Number.isFinite(end) && end >= 0 &&
     Number.isFinite(step) && step >= 1 && step <= GRID_MAX_STEP &&
     Number.isFinite(startTime) && startTime >= 10 && startTime <= 3600 &&
     Number.isFinite(bonus) && bonus >= 0 && bonus <= 120
@@ -327,7 +348,7 @@ export function isSettingsPlayable(settings) {
   const mode = MENU_MODES.find(item => item.id === settings.gameMode)
   if (!mode) return false
   if (mode.id === MIX_MODE) return GAME_MODES.some(item => item.playable(settings))
-  if (mode.id === 'grid') return isGridSettingsPlayable(settings)
+  if (isGridGameMode(mode.id)) return isGridSettingsPlayable(settings)
   return mode.playable(settings)
 }
 
@@ -522,11 +543,17 @@ function createGrid(settings) {
   const cols = settings.gridCols
   const rows = settings.gridRows
   const total = cols * rows
-  const start = settings.gridStart
   const step = settings.gridStep
+  const operation = settings.gameMode === 'grid-minus' ? '-' : '+'
+  const start = operation === '-'
+    ? settings.gridEnd + (total - 1) * step
+    : settings.gridStart
+  const end = operation === '-'
+    ? settings.gridEnd
+    : settings.gridStart + (total - 1) * step
 
   const cells = Array.from({ length: total }, (_, index) => ({
-    value: start + index * step,
+    value: operation === '-' ? start - index * step : start + index * step,
     hidden: false,
     revealed: false,
     correct: null,
@@ -543,6 +570,8 @@ function createGrid(settings) {
     cols,
     rows,
     start,
+    end,
+    operation,
     step,
     percent: settings.gridPercent,
     hiddenCount,
@@ -563,7 +592,7 @@ export function isGridComplete(grid) {
 
 export function createGame(settings) {
   const normalized = normalizeSettings(settings)
-  const isGrid = normalized.gameMode === 'grid'
+  const isGrid = isGridGameMode(normalized.gameMode)
   const startTime = isGrid ? normalized.gridStartTime : normalized.duration
 
   return {
@@ -626,6 +655,8 @@ function normalizeGrid(raw) {
     cols,
     rows,
     start: Number.isFinite(raw.start) ? raw.start : cells[0].value,
+    end: Number.isFinite(raw.end) ? raw.end : cells[cells.length - 1].value,
+    operation: raw.operation === '-' ? '-' : '+',
     step: clampInt(raw.step, 1, GRID_MAX_STEP, 1),
     percent: clampInt(raw.percent, 1, 50, 10),
     hiddenCount: cells.filter(cell => cell.hidden).length,
@@ -637,7 +668,7 @@ export function normalizeGame(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.papers)) return null
 
   const gameMode = ALL_GAME_MODES.includes(raw.gameMode) ? raw.gameMode : 'calculs'
-  const isGrid = gameMode === 'grid'
+  const isGrid = isGridGameMode(gameMode)
   const duration = clampInt(raw.duration, 10, isGrid ? 3600 : 600, isGrid ? 90 : 120)
   const maxTimePerCalc = clampInt(raw.maxTimePerCalc, 5, 120, 30)
   const gridBonusTime = isGrid ? clampInt(raw.gridBonusTime, 0, 120, 12) : 0
@@ -650,7 +681,7 @@ export function normalizeGame(raw) {
     createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
     gameMode,
     complementTarget: normalizeComplementTarget(raw.complementTarget),
-    mode: gameMode === 'grid' ? 'input' : raw.mode === 'input' ? 'input' : 'flip',
+    mode: isGrid ? 'input' : raw.mode === 'input' ? 'input' : 'flip',
     duration,
     maxTimePerCalc,
     papers: uniquePapers(raw.papers, gameMode === 'complements' || gameMode === MIX_MODE),

@@ -128,7 +128,7 @@ async function confirmDelete(game) {
               <div class="game-meta">
                 <span :class="{ urgent: game.timeRemaining <= 30 }">⏱️ {{ formatTime(game.timeRemaining) }}</span>
                 <span>✅ {{ formatNumber(game.correct) }}/{{ formatNumber(game.total) }}</span>
-                <span v-if="game.gameMode === 'grid'">🔎 {{ formatNumber(gridLeft(game)) }}</span>
+                <span v-if="game.grid">🔎 {{ formatNumber(gridLeft(game)) }}</span>
                 <span v-else>📄 {{ formatNumber(game.papers.length) }}</span>
               </div>
             </div>
@@ -317,6 +317,7 @@ async function confirmDelete(game) {
 .mode-choice.table { background: linear-gradient(135deg, #4ECDC4, #44B09E); }
 .mode-choice.complements { background: linear-gradient(135deg, #FFB347, #f39c12); }
 .mode-choice.grid { background: linear-gradient(135deg, #7F7FD5, #5B86E5); }
+.mode-choice.grid-minus { background: linear-gradient(135deg, #f093fb, #f5576c); }
 
 .mode-choice:hover {
   transform: translateY(-3px);
