@@ -8,6 +8,7 @@ import {
   GRID_DIFFICULTY_TIME,
   GRID_MAX_COLS,
   GRID_MAX_ROWS,
+  GRID_MAX_STEP,
   MENU_MODES
 } from '@/lib/game'
 
@@ -26,6 +27,7 @@ const props = defineProps({
   gridRows: { type: Number, default: 10 },
   gridPercent: { type: Number, default: 10 },
   gridStart: { type: Number, default: 0 },
+  gridStep: { type: Number, default: 1 },
   gridStartTime: { type: Number, default: 90 },
   gridBonusTime: { type: Number, default: 12 },
   invalid: Boolean,
@@ -47,6 +49,7 @@ const emit = defineEmits([
   'update:gridRows',
   'update:gridPercent',
   'update:gridStart',
+  'update:gridStep',
   'update:gridStartTime',
   'update:gridBonusTime',
   'reset-config',
@@ -88,13 +91,15 @@ const gridSizePresets = [
 ]
 
 const gridStartPresets = [0, 100, 1000]
+const gridStepPresets = [1, 2, 5, 10]
 
 const gridCellTotal = computed(() => Math.max(0, Number(props.gridCols) * Number(props.gridRows)))
 
 const gridLastValue = computed(() => {
   const start = Number(props.gridStart)
+  const step = Math.max(1, Number(props.gridStep) || 1)
   if (!Number.isFinite(start) || gridCellTotal.value === 0) return null
-  return start + gridCellTotal.value - 1
+  return start + (gridCellTotal.value - 1) * step
 })
 
 const gridHiddenPreview = computed(() => {
@@ -118,6 +123,21 @@ function applyGridStart(value) {
 
 function isGridStart(value) {
   return props.gridStart === value
+}
+
+function applyGridStep(value) {
+  emit('update:gridStep', value)
+}
+
+function isGridStep(value) {
+  return props.gridStep === value
+}
+
+function updateGridStep(value) {
+  if (value === '') return
+  const n = Number(value)
+  if (!Number.isFinite(n)) return
+  emit('update:gridStep', Math.min(GRID_MAX_STEP, Math.max(1, Math.round(n))))
 }
 
 function emitGridNumber(field, value, fallback = null) {
@@ -224,7 +244,33 @@ function u(op, key, val) {
               @click="applyGridStart(preset)"
             >{{ formatNumber(preset) }}</button>
           </div>
-          <p class="digits-hint">Chaque case augmente de 1, jusqu’au bout de la grille (aucune limite haute à choisir).</p>
+          <p class="digits-hint">Chaque case augmente selon le pas défini ci-dessous.</p>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-title">Mode addition</div>
+          <p class="digits-hint">Chaque case vaut la précédente + le pas choisi (ex. +2, +7).</p>
+          <div class="range-row">
+            <label>Pas</label>
+            <input
+              class="range-input range-full"
+              type="number"
+              min="1"
+              :max="GRID_MAX_STEP"
+              :value="gridStep"
+              @input="updateGridStep($event.target.value)"
+            >
+            <span class="range-label">par case</span>
+          </div>
+          <div class="grid-presets">
+            <button
+              v-for="step in gridStepPresets"
+              :key="step"
+              class="grid-preset-btn"
+              :class="{ active: isGridStep(step) }"
+              @click="applyGridStep(step)"
+            >+{{ formatNumber(step) }}</button>
+          </div>
         </div>
 
         <div class="setting-group">

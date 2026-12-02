@@ -81,7 +81,8 @@ export function gameModeLabel(game) {
     return `Compléments à ${formatNumber(game.complementTarget || 10)}`
   }
   if (game.gameMode === 'grid' && game.grid) {
-    return `Grille ${game.grid.cols} × ${game.grid.rows}`
+    const step = game.grid.step || 1
+    return `Grille ${game.grid.cols} × ${game.grid.rows}${step > 1 ? ` · +${formatNumber(step)}` : ''}`
   }
   return gameModeMeta(game.gameMode).label
 }
@@ -212,6 +213,7 @@ export const GRID_DIFFICULTY_TIME = {
 
 export const GRID_MAX_COLS = 100
 export const GRID_MAX_ROWS = 100
+export const GRID_MAX_STEP = 1000
 
 export function defaultSettings() {
   return {
@@ -229,6 +231,7 @@ export function defaultSettings() {
     gridRows: 10,
     gridPercent: 10,
     gridStart: 0,
+    gridStep: 1,
     gridStartTime: 90,
     gridBonusTime: 12
   }
@@ -259,6 +262,7 @@ export function normalizeSettings(raw) {
     gridRows: clampInt(raw.gridRows, 1, GRID_MAX_ROWS, base.gridRows),
     gridPercent: clampInt(raw.gridPercent, 1, 50, base.gridPercent),
     gridStart,
+    gridStep: clampInt(raw.gridStep, 1, GRID_MAX_STEP, base.gridStep),
     gridStartTime: clampInt(raw.gridStartTime, 10, 3600, base.gridStartTime),
     gridBonusTime: clampInt(raw.gridBonusTime, 0, 120, base.gridBonusTime),
     config: {}
@@ -285,6 +289,7 @@ function isGridSettingsPlayable(settings) {
   const rows = Number(settings.gridRows)
   const percent = Number(settings.gridPercent)
   const start = Number(settings.gridStart)
+  const step = Number(settings.gridStep)
   const startTime = Number(settings.gridStartTime)
   const bonus = Number(settings.gridBonusTime)
   return Number.isFinite(cols) && cols >= 1 && cols <= GRID_MAX_COLS &&
@@ -292,6 +297,7 @@ function isGridSettingsPlayable(settings) {
     cols * rows >= 2 &&
     Number.isFinite(percent) && percent >= 1 && percent <= 50 &&
     Number.isFinite(start) &&
+    Number.isFinite(step) && step >= 1 && step <= GRID_MAX_STEP &&
     Number.isFinite(startTime) && startTime >= 10 && startTime <= 3600 &&
     Number.isFinite(bonus) && bonus >= 0 && bonus <= 120
 }
@@ -497,9 +503,10 @@ function createGrid(settings) {
   const rows = settings.gridRows
   const total = cols * rows
   const start = settings.gridStart
+  const step = settings.gridStep
 
   const cells = Array.from({ length: total }, (_, index) => ({
-    value: start + index,
+    value: start + index * step,
     hidden: false,
     revealed: false,
     correct: null,
@@ -516,6 +523,7 @@ function createGrid(settings) {
     cols,
     rows,
     start,
+    step,
     percent: settings.gridPercent,
     hiddenCount,
     cells
@@ -598,6 +606,7 @@ function normalizeGrid(raw) {
     cols,
     rows,
     start: Number.isFinite(raw.start) ? raw.start : cells[0].value,
+    step: clampInt(raw.step, 1, GRID_MAX_STEP, 1),
     percent: clampInt(raw.percent, 1, 50, 10),
     hiddenCount: cells.filter(cell => cell.hidden).length,
     cells

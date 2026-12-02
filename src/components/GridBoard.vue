@@ -22,6 +22,7 @@ let resizeObserver = null
 
 const grid = computed(() => props.game.grid)
 const cells = computed(() => grid.value?.cells || [])
+const step = computed(() => grid.value?.step || 1)
 
 const hiddenTotal = computed(() => cells.value.filter(cell => cell.hidden).length)
 const hiddenLeft = computed(() => cells.value.filter(cell => cell.hidden && !cell.revealed).length)
@@ -183,7 +184,7 @@ onBeforeUnmount(() => {
         <button class="bar-btn cancel" title="Annuler" @click="closeCell">✕</button>
       </template>
       <template v-else>
-        <span class="bar-hint">Clique sur un « ? » pour deviner le nombre (+1 par case).</span>
+        <span class="bar-hint">Clique sur un « ? » pour deviner le nombre (+{{ formatNumber(step) }} par case).</span>
         <span class="bar-left">🔎 {{ formatNumber(hiddenLeft) }} / {{ formatNumber(hiddenTotal) }}</span>
       </template>
     </div>
