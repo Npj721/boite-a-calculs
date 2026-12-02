@@ -201,6 +201,48 @@ const gridPreviewTooLarge = computed(() =>
   gridCellTotal.value > 1 && (gridInvalidBase.value || gridInvalidStep.value || gridSizeTooLarge.value)
 )
 
+// Réduit une grille au plus grand format possible sans dépasser maxCells.
+function packGridWithin(cols, rows, maxCells) {
+  let c = Math.min(GRID_MAX_COLS, Math.max(1, Math.round(cols)))
+  let r = Math.min(GRID_MAX_ROWS, Math.max(1, Math.round(rows)))
+  if (c * r > maxCells) {
+    r = Math.max(1, Math.min(r, Math.floor(maxCells / c)))
+    while (c * r > maxCells) c = Math.max(1, c - 1)
+  }
+  while (c * (r + 1) <= maxCells && r < GRID_MAX_ROWS) r++
+  while ((c + 1) * r <= maxCells && c < GRID_MAX_COLS) c++
+  if (c * r < 2 && maxCells >= 2) {
+    if (c < GRID_MAX_COLS) c = 2
+    else r = 2
+  }
+  return { cols: c, rows: r }
+}
+
+// Propositions directes : équilibrée, même largeur, même hauteur.
+const gridAutoSizes = computed(() => {
+  if (!gridSizeTooLarge.value || gridMaxCells.value < 2) return []
+  const maxCells = gridMaxCells.value
+  const options = []
+  const add = (cols, rows) => {
+    const packed = packGridWithin(cols, rows, maxCells)
+    const cells = packed.cols * packed.rows
+    if (cells < 2 || cells > maxCells) return
+    if (options.some(item => item.cols === packed.cols && item.rows === packed.rows)) return
+    options.push({
+      cols: packed.cols,
+      rows: packed.rows,
+      cells,
+      label: `${formatNumber(packed.cols)} × ${formatNumber(packed.rows)}`
+    })
+  }
+  const total = gridCellTotal.value || 1
+  const scale = Math.sqrt(maxCells / total)
+  add(props.gridCols * scale, props.gridRows * scale)
+  add(props.gridCols, maxCells / Math.max(1, props.gridCols))
+  add(maxCells / Math.max(1, props.gridRows), props.gridRows)
+  return options.slice(0, 3)
+})
+
 const gridHiddenPreview = computed(() => gridHiddenCount(props.gridCols, props.gridRows, props.gridPercent))
 
 function applyGridSize(preset) {
@@ -208,8 +250,18 @@ function applyGridSize(preset) {
   emit('update:gridRows', preset.rows)
 }
 
+function applyGridAutoSize(option) {
+  emit('update:gridCols', option.cols)
+  emit('update:gridRows', option.rows)
+}
+
 function isGridSize(preset) {
   return props.gridCols === preset.cols && props.gridRows === preset.rows
+}
+
+function isGridSizeAllowed(preset) {
+  if (!gridMultiplicative.value || gridInvalidBase.value || gridInvalidStep.value) return true
+  return preset.cols * preset.rows <= gridMaxCells.value
 }
 
 function applyGridStart(value) {
@@ -319,6 +371,7 @@ function u(op, key, val) {
               :key="preset.label"
               class="grid-preset-btn"
               :class="{ active: isGridSize(preset) }"
+              :disabled="!isGridSizeAllowed(preset)"
               @click="applyGridSize(preset)"
             >{{ preset.label }}</button>
           </div>
@@ -392,7 +445,19 @@ function u(op, key, val) {
               : 'Pour une grille ÷, la dernière case doit être supérieure à 0.' }}
           </template>
           <template v-else>
-            Valeurs trop grandes pour cette grille : maximum {{ formatNumber(gridMaxCells) }} cases avec ces réglages. Réduis la taille, ou choisis une valeur de départ/fin ou un pas plus petit.
+            <span>
+              Valeurs trop grandes pour cette grille : maximum {{ formatNumber(gridMaxCells) }} cases avec ces réglages. Réduis la taille, ou choisis une valeur de départ/fin ou un pas plus petit.
+            </span>
+            <span v-if="gridAutoSizes.length" class="grid-warning-suggest">
+              Tailles possibles :
+              <button
+                v-for="option in gridAutoSizes"
+                :key="option.label"
+                class="grid-suggest-btn"
+                :title="`${formatNumber(option.cells)} cases`"
+                @click="applyGridAutoSize(option)"
+              >{{ option.label }}</button>
+            </span>
           </template>
         </p>
 
@@ -870,6 +935,33 @@ select.range-input {
   font-weight: bold;
 }
 
+.grid-warning-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.grid-suggest-btn {
+  padding: 0.3rem 0.6rem;
+  border: 2px solid #d64545;
+  border-radius: 999px;
+  background: white;
+  color: #d64545;
+  font-size: 0.8rem;
+  font-weight: bold;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.grid-suggest-btn:hover {
+  background: #d64545;
+  color: white;
+  transform: scale(1.04);
+}
+
 .btn-reset-config {
   background: #f0f0f0;
   color: #666;
@@ -1073,6 +1165,13 @@ select.range-input {
   color: #333;
   transform: scale(1.03);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.grid-preset-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 .difficulty-percent {
