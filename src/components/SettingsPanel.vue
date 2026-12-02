@@ -193,7 +193,7 @@ function u(op, key, val) {
     </div>
 
     <div class="settings-body">
-      <div class="setting-group">
+      <div v-show="false" class="setting-group">
         <div class="mode-selector">
           <button
             v-for="mode in MENU_MODES"
